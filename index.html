@@ -18,7 +18,7 @@
   --radius:13px;--shadow:0 2px 14px rgba(30,64,175,.09);
 }
 *{margin:0;padding:0;box-sizing:border-box;}
-body{background:var(--bg);color:var(--tx);font-family:'Noto Sans KR',sans-serif;min-height:100vh;font-size:15px;line-height:1.7;-webkit-font-smoothing:antialiased;word-break:keep-all;}
+body{background:var(--bg);color:var(--tx);font-family:'Noto Sans KR',sans-serif;min-height:100vh;font-size:15px;line-height:1.7;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-x:hidden;}
 body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
   background:radial-gradient(ellipse at 15% 0%,rgba(37,99,235,.1) 0%,transparent 50%),
              radial-gradient(ellipse at 85% 100%,rgba(249,115,22,.07) 0%,transparent 45%);}
@@ -69,9 +69,9 @@ main{position:relative;z-index:1;padding:18px;max-width:1260px;margin:0 auto;}
   .abadge{padding:6px 12px;font-size:.78rem;}
 
   /* 네비 탭 — 가로 스크롤 */
-  .header-nav{padding:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
-  .header-nav::-webkit-scrollbar{display:none;}
-  nav{flex-wrap:nowrap;width:max-content;}
+  .header-nav{padding:0 6px;flex-wrap:wrap;}
+  nav{flex-wrap:wrap;width:100%;}
+  .tbtn{padding:7px 9px;font-size:.72rem;}
   .tbtn{padding:9px 11px;font-size:.75rem;white-space:nowrap;}
 
   /* 메인 여백 */
