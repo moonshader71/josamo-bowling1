@@ -2,7 +2,12 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="조사모">
+<meta name="theme-color" content="#2563eb">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>조사모 볼링클럽</title>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -18,7 +23,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
   background:radial-gradient(ellipse at 15% 0%,rgba(37,99,235,.1) 0%,transparent 50%),
              radial-gradient(ellipse at 85% 100%,rgba(249,115,22,.07) 0%,transparent 45%);}
 /* HEADER */
-header{position:relative;z-index:10;background:linear-gradient(150deg,#1a40b5 0%,#2563eb 55%,#1e3fa8 100%);border-bottom:4px solid var(--ac);box-shadow:0 5px 28px rgba(29,78,216,.4);padding:0;}
+header{position:sticky;top:0;z-index:100;background:linear-gradient(150deg,#1a40b5 0%,#2563eb 55%,#1e3fa8 100%);border-bottom:4px solid var(--ac);box-shadow:0 5px 28px rgba(29,78,216,.4);padding:0;}
 .header-top{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;min-height:62px;gap:12px;}
 .header-nav{display:flex;align-items:center;padding:0 14px;background:rgba(0,0,0,.14);border-top:1px solid rgba(255,255,255,.14);flex-wrap:wrap;}
 @media(max-width:560px){.lsub{display:none;}.abadge .login-txt{display:none;}}
@@ -38,6 +43,7 @@ nav{display:flex;gap:1px;flex-wrap:wrap;}
 .tbtn:hover{color:#fff;background:rgba(255,255,255,.13);}
 .tbtn.act{color:#fff;border-bottom-color:var(--ac);background:rgba(255,255,255,.18);font-weight:700;}
 .tbtn.ao::after{content:'🔒';font-size:.55rem;position:absolute;top:3px;right:2px;}
+.tbtn.ao.hidden-tab{display:none;}
 main{position:relative;z-index:1;padding:18px;max-width:1260px;margin:0 auto;}
 .sec{display:none;animation:fi .3s ease;}.sec.act{display:block;}
 @keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
@@ -49,7 +55,141 @@ main{position:relative;z-index:1;padding:18px;max-width:1260px;margin:0 auto;}
 .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
 @media(max-width:820px){.g4{grid-template-columns:1fr 1fr;}.g3{grid-template-columns:1fr 1fr;}}
 @media(max-width:500px){.g2,.g3,.g4{grid-template-columns:1fr;}}
-@media(max-width:640px){.header-top{padding:9px 12px;}table{font-size:.79rem;}td,th{padding:7px 9px;}}
+
+/* 모바일 숨김 컬럼 */
+.mob-hide{}
+@media(max-width:480px){.mob-hide{display:none;}}
+
+/* ══ MOBILE (≤480px) ══ */
+@media(max-width:480px){
+  /* 헤더 */
+  .header-top{padding:8px 12px;min-height:52px;}
+  .lball{width:34px;height:34px;}
+  .ltxt{font-size:1.2rem;letter-spacing:1.5px;}
+  .abadge{padding:6px 12px;font-size:.78rem;}
+
+  /* 네비 탭 — 가로 스크롤 */
+  .header-nav{padding:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+  .header-nav::-webkit-scrollbar{display:none;}
+  nav{flex-wrap:nowrap;width:max-content;}
+  .tbtn{padding:9px 11px;font-size:.75rem;white-space:nowrap;}
+
+  /* 메인 여백 */
+  main{padding:10px;}
+  .card{padding:13px;}
+
+  /* 다음 모임 배너 — 세로 배치 */
+  .nmb{flex-direction:column;align-items:flex-start;gap:10px;padding:15px;}
+  .cdn{font-size:2rem;text-align:left;}
+  .nmd{font-size:1.2rem;}
+
+  /* 버튼 터치 영역 확보 */
+  .btn{padding:10px 16px;font-size:.82rem;min-height:44px;}
+  .sm{padding:8px 13px;font-size:.78rem;min-height:40px;}
+
+  /* 테이블 — 작은 폰트 + 핵심 컬럼만 */
+  .tw{border-radius:8px;}
+  table{font-size:.76rem;}
+  th{padding:8px 8px;font-size:.72rem;}
+  td{padding:8px 8px;}
+
+  /* 폼 요소 */
+  input,select,textarea{font-size:16px;} /* iOS 줌 방지 */
+  label{font-size:.82rem;}
+
+  /* fb(flex between) 줄바꿈 */
+  .fb{flex-wrap:wrap;gap:8px;}
+  .fb h2{font-size:1.1rem;}
+
+  /* 카드 타이틀 */
+  .ctitle{font-size:.88rem;}
+
+  /* 모달 */
+  .mdl{padding:16px;border-radius:12px;}
+  .mttl{font-size:.92rem;}
+  .mact{flex-wrap:wrap;}
+  .mact .btn{flex:1;justify-content:center;min-width:80px;}
+
+  /* 통계 박스 */
+  .sn{font-size:1.6rem;}
+
+  /* 출석 체크 그리드 */
+  .ag{grid-template-columns:1fr 1fr;}
+  .ai{padding:8px 10px;}
+
+  /* 점수 입력 행 — 세로 배치 */
+  .scr{flex-direction:column;align-items:flex-start;background:var(--sur2);border-radius:9px;padding:9px 11px;margin-bottom:6px;}
+  .scr .mn{min-width:unset;font-size:.9rem;margin-bottom:5px;}
+  .gs{gap:6px;}
+  .si{width:52px!important;font-size:.9rem;padding:7px 4px!important;min-height:40px;}
+
+  /* 대항전 카드 */
+  .br-col{min-width:unset;}
+
+  /* 게시판 필터 버튼 */
+  #board-filter{gap:5px;}
+  #board-filter .btn{padding:7px 10px;font-size:.75rem;min-height:36px;}
+
+  /* sstrip */
+  .sstrip{gap:10px;padding:9px 12px;}
+
+  /* 회비 행 */
+  .afrow{flex-wrap:wrap;gap:6px;}
+}
+
+
+/* 모바일 추가 UX */
+@media(max-width:480px){
+  /* 홈 랭킹/최근모임 — 모바일에서 1열로 */
+  #tab-dashboard .g2{grid-template-columns:1fr;}
+  #tab-dashboard .g3{grid-template-columns:1fr;}
+
+  /* AI 드롭존 */
+  .ai-drop{padding:18px 12px;}
+  .ai-drop input[type=file]{font-size:14px;}
+
+  /* 게시글 본문 */
+  .bpbody{font-size:.84rem;}
+
+  /* 투표 배너 */
+  .vbanner{padding:12px;}
+
+  /* 모달 내 그리드 */
+  .mdl .g2,.mdl .g3{grid-template-columns:1fr;}
+
+  /* 출석체크 — 이름 잘림 방지 */
+  .ai .name-label{font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:calc(100% - 40px);}
+
+  /* 회비 입력행 세로배치 */
+  .afrow{flex-direction:column;align-items:flex-start;}
+  .afrow .af-name{min-width:unset;}
+
+  /* AI 결과행 */
+  .ai-result-row{flex-wrap:wrap;gap:6px;}
+  .ai-result-row .scores{flex-wrap:wrap;}
+
+  /* 대항전 배틀 컬럼 */
+  .br-col{min-width:unset;width:100%;}
+
+  /* 페이지 h2 */
+  .sec h2{font-size:1.1rem !important;}
+
+  /* 버튼 그룹 — 폰에서 세로 쌓기 */
+  .fgap.stack-mob{flex-direction:column;}
+  .fgap.stack-mob .btn{width:100%;justify-content:center;}
+
+  /* 점수 입력 헤더 버튼들 */
+  #score-admin-area .fgap{flex-wrap:wrap;}
+}
+/* ══ TABLET (481~820px) ══ */
+@media(min-width:481px) and (max-width:820px){
+  main{padding:14px;}
+  .nmb{padding:16px 18px;}
+  table{font-size:.8rem;}
+  th{padding:9px 10px;}
+  td{padding:8px 10px;}
+  .btn{min-height:40px;}
+}
 .sb{background:linear-gradient(135deg,var(--sur),var(--sur3));border-radius:var(--radius);padding:16px;border-left:4px solid var(--ac);text-align:center;box-shadow:var(--shadow);transition:transform .18s;}
 .sb:hover{transform:translateY(-2px);}
 .sn{font-family:'Black Han Sans',sans-serif;font-size:1.9rem;line-height:1.1;}.sl{font-size:.72rem;color:var(--mu);margin-top:4px;font-weight:500;}
@@ -174,6 +314,18 @@ textarea{resize:vertical;min-height:70px;line-height:1.6;}
 .pw-eye{position:absolute;right:11px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--mu);font-size:1.05rem;padding:2px;line-height:1;transition:color .15s;}
 .pw-eye:hover{color:var(--bl);}
 .bhs{font-family:'Black Han Sans',sans-serif;}
+/* AI SCORE SCANNER */
+.ai-drop{border:2.5px dashed var(--bl);border-radius:14px;padding:24px;text-align:center;cursor:pointer;transition:all .22s;background:linear-gradient(135deg,#f0f7ff,#e8f0fb);position:relative;}
+.ai-drop:hover,.ai-drop.drag{border-color:var(--ac);background:linear-gradient(135deg,#fff7f0,#fef0e3);transform:scale(1.01);}
+.ai-drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.ai-progress{height:5px;border-radius:3px;background:var(--bd);overflow:hidden;margin-top:10px;}
+.ai-progress-bar{height:100%;background:linear-gradient(90deg,var(--bl),var(--ac));border-radius:3px;transition:width .4s ease;animation:ai-pulse 1.5s infinite;}
+@keyframes ai-pulse{0%,100%{opacity:1}50%{opacity:.6}}
+.ai-result-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;background:var(--sur2);margin-bottom:5px;font-size:.85rem;border:1px solid var(--bd);}
+.ai-result-row .name{font-weight:700;min-width:64px;}
+.ai-result-row .scores{display:flex;gap:6px;}
+.ai-score-badge{background:#fff;border:1.5px solid var(--bl);border-radius:6px;padding:3px 9px;font-weight:700;color:var(--bl);font-size:.84rem;min-width:36px;text-align:center;}
+
 /* ROLE */
 .role-president{background:#fef3c7;color:#92400e;border:1px solid #fde68a;padding:3px 8px;border-radius:14px;font-size:.67rem;font-weight:700;}
 .role-secretary{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;padding:3px 8px;border-radius:14px;font-size:.67rem;font-weight:700;}
@@ -206,7 +358,7 @@ textarea{resize:vertical;min-height:70px;line-height:1.6;}
       <div><div class="ltxt">조사모</div><div class="lsub">좋은 사람들</div></div>
     </div>
     <div class="abadge guest" id="auth-badge" onclick="toggleAuthModal()">
-      <span id="auth-icon">👤</span><span id="auth-label" class="login-txt">일반 회원 (클릭하여 로그인)</span>
+      <span id="auth-icon">👤</span><span id="auth-label" class="login-txt">로그인</span>
     </div>
   </div>
   <!-- 하단: 네비게이션 탭 -->
@@ -282,7 +434,7 @@ textarea{resize:vertical;min-height:70px;line-height:1.6;}
   <div class="fb" style="margin-bottom:14px"><h2 style="font-family:'Black Han Sans',sans-serif;color:var(--ac)">🎳 점수 현황</h2></div>
   <div class="card" style="margin-bottom:12px"><div class="ctitle">점수 입력 <span id="score-admin-badge"></span></div><div id="score-admin-area"></div></div>
   <div class="card"><div class="ctitle">🏆 전체 랭킹</div>
-    <div class="tw"><table><thead><tr><th>순위</th><th>이름</th><th>참가</th><th>총점</th><th>평균</th><th>최고</th><th>최저</th></tr></thead><tbody id="full-ranking-tbody"></tbody></table></div>
+    <div class="tw"><table><thead><tr><th>순위</th><th>이름</th><th class="mob-hide">참가</th><th class="mob-hide">총점</th><th>평균</th><th>최고</th><th class="mob-hide">최저</th></tr></thead><tbody id="full-ranking-tbody"></tbody></table></div>
   </div>
 </div>
 
@@ -335,7 +487,7 @@ textarea{resize:vertical;min-height:70px;line-height:1.6;}
   <div id="member-count-box" style="margin-bottom:14px"></div>
   <div class="card" id="print-members">
     <div class="fb" style="margin-bottom:8px"><div class="ctitle" style="margin-bottom:0"></div><button class="btn bg2 sm no-print" onclick="printSection('print-members','회원 명단')">🖨 회원명단 인쇄</button></div>
-    <div class="tw"><table><thead><tr><th>이름</th><th>직책</th><th>연락처</th><th>가입일</th><th>연회비</th><th>참가</th><th>평균</th><th class="no-print">관리</th></tr></thead><tbody id="members-tbody"></tbody></table></div>
+    <div class="tw"><table><thead><tr><th>이름</th><th>직책</th><th class="mob-hide">연락처</th><th class="mob-hide">가입일</th><th>연회비</th><th class="mob-hide">참가</th><th class="mob-hide">평균</th><th class="no-print">관리</th></tr></thead><tbody id="members-tbody"></tbody></table></div>
   </div>
 </div>
 
@@ -384,7 +536,7 @@ textarea{resize:vertical;min-height:70px;line-height:1.6;}
       <button class="btn bg2 sm no-print" onclick="printSection('print-att-stats','출석률')">🖨 인쇄</button>
     </div>
     <div class="tw"><table><thead><tr>
-      <th>이름</th><th>총 모임</th><th>참가</th><th>출석률</th><th>유니폼 벌금</th><th>참가비 미납</th>
+      <th>이름</th><th class="mob-hide">총 모임</th><th>참가</th><th>출석률</th><th class="mob-hide">유니폼 벌금</th><th>참가비 미납</th>
     </tr></thead><tbody id="att-stats-tbody"></tbody></table></div>
   </div>
 </div>
@@ -397,7 +549,7 @@ textarea{resize:vertical;min-height:70px;line-height:1.6;}
   </div>
   <div class="card" id="print-stats-pub">
     <div class="tw"><table>
-      <thead><tr><th>이름</th><th>직책</th><th>총 모임</th><th>참가</th><th>출석률</th><th>유니폼 벌금</th><th>참가비 미납</th></tr></thead>
+      <thead><tr><th>이름</th><th class="mob-hide">직책</th><th class="mob-hide">총 모임</th><th>참가</th><th>출석률</th><th class="mob-hide">유니폼 벌금</th><th>참가비 미납</th></tr></thead>
       <tbody id="att-stats-pub-tbody"></tbody>
     </table></div>
   </div>
@@ -422,7 +574,7 @@ textarea{resize:vertical;min-height:70px;line-height:1.6;}
         <label style="margin:0;font-size:.75rem">연도</label>
         <select id="fee-year-select" onchange="renderFinance()" style="width:auto"></select>
       </div>
-      <div class="tw" id="print-fee"><table><thead><tr><th>이름</th><th>방식</th><th>현황</th><th>납부액</th><th>잔액</th><th class="no-print">관리</th></tr></thead><tbody id="annual-fee-tbody"></tbody></table></div>
+      <div class="tw" id="print-fee"><table><thead><tr><th>이름</th><th class="mob-hide">방식</th><th>현황</th><th>납부액</th><th class="mob-hide">잔액</th><th class="no-print">관리</th></tr></thead><tbody id="annual-fee-tbody"></tbody></table></div>
     </div>
     <div class="card" id="print-tx">
       <div class="fb" style="margin-bottom:8px">
@@ -434,7 +586,7 @@ textarea{resize:vertical;min-height:70px;line-height:1.6;}
           <button class="btn bg2 sm" onclick="printTxWithRange()">🖨 인쇄</button>
         </div>
       </div>
-      <div class="tw"><table><thead><tr><th>날짜</th><th>구분</th><th>내용</th><th>금액</th></tr></thead><tbody id="transactions-tbody"></tbody></table></div>
+      <div class="tw"><table><thead><tr><th>날짜</th><th class="mob-hide">구분</th><th>내용</th><th>금액</th></tr></thead><tbody id="transactions-tbody"></tbody></table></div>
     </div>
   </div>
 </div>
@@ -443,11 +595,38 @@ textarea{resize:vertical;min-height:70px;line-height:1.6;}
 
 <!-- ════════════════ MODALS ════════════════ -->
 
+<!-- ════ AI API 키 설정 ════ -->
+<div class="mo" id="modal-apikey"><div class="mdl" style="max-width:460px">
+  <div class="mttl">🤖 AI API 키 설정</div>
+  <div class="al ali" style="font-size:.8rem;margin-bottom:12px">
+    점수표 사진 자동 인식 기능을 사용하려면 <strong>Anthropic API 키</strong>가 필요합니다.<br>
+    키는 이 기기의 브라우저에만 저장되며, 서버나 코드에 저장되지 않습니다.
+  </div>
+  <div class="fg">
+    <label>Anthropic API 키</label>
+    <div class="pw-wrap">
+      <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." autocomplete="off"
+        style="font-family:monospace;font-size:.8rem">
+      <button class="pw-eye" type="button" onclick="togglePwEye('api-key-input',this)" title="키 보기">👁</button>
+    </div>
+  </div>
+  <div id="apikey-status" style="display:none"></div>
+  <div class="al alw" style="font-size:.76rem;margin-top:4px">
+    🔗 API 키 발급: <a href="https://console.anthropic.com/settings/keys" target="_blank" style="color:var(--bl);font-weight:700">console.anthropic.com</a><br>
+    ⚠️ API 사용 시 소량의 비용이 발생합니다 (이미지 1장 약 $0.01 내외)
+  </div>
+  <div class="mact">
+    <button class="btn bg2" onclick="closeModal('modal-apikey')">취소</button>
+    <button class="btn bd2" onclick="clearApiKey()" id="apikey-clear-btn" style="display:none">🗑 삭제</button>
+    <button class="btn bp" onclick="saveApiKey()">💾 저장</button>
+  </div>
+</div></div>
+
 <!-- ════ 통합 로그인 ════ -->
 <div class="mo" id="modal-login"><div class="mdl" style="max-width:390px">
   <div class="mttl">🔐 로그인</div>
   <div class="fg">
-    <label>아이디 (이름 또는 조사모)</label>
+    <label>아이디 (가입 시 이름)</label>
     <input id="login-id" placeholder="이름 입력" autocomplete="username"
       onkeydown="if(event.key==='Enter')document.getElementById('login-pw').focus()">
   </div>
@@ -460,9 +639,6 @@ textarea{resize:vertical;min-height:70px;line-height:1.6;}
     </div>
   </div>
   <div id="login-err" class="al ale" style="display:none"></div>
-  <div class="al ali" style="font-size:.73rem">
-    ※ 관리자: 아이디 <strong>조사모</strong> · 초기 비밀번호 <strong>admin</strong>
-  </div>
   <div class="mact">
     <button class="btn bg2" onclick="closeModal('modal-login')">취소</button>
     <button class="btn bs" onclick="openSignup()">📋 회원가입</button>
@@ -478,6 +654,7 @@ textarea{resize:vertical;min-height:70px;line-height:1.6;}
   </div>
   <div style="display:flex;flex-direction:column;gap:8px">
     <button class="btn bb" onclick="openAdminChangePw()">🔑 비밀번호 변경</button>
+    <button class="btn bpu" onclick="openApiKeyModal()">🤖 AI API 키 설정</button>
     <button class="btn bd2" onclick="doLogout()">🚪 로그아웃</button>
   </div>
   <div class="mact"><button class="btn bg2" onclick="closeModal('modal-admin-menu')">닫기</button></div>
@@ -958,8 +1135,12 @@ function updateAuthUI(){
     label.textContent=(ri?ri+' ':'')+currentUser.name+' 님';
     badge.className='abadge member';
   } else {
-    icon.textContent='🔓';label.textContent='로그인';badge.className='abadge guest';
+    icon.textContent='👤';label.textContent='로그인';badge.className='abadge guest';
   }
+  // 비관리자 탭 숨김/표시
+  document.querySelectorAll('.tbtn.ao').forEach(function(btn){
+    btn.classList.toggle('hidden-tab',!isAdmin&&!currentUser);
+  });
   ['vote-admin-btns','battle-admin-btns'].forEach(function(id){
     var el=document.getElementById(id);if(el)el.style.display=isAdmin?'flex':'none';
   });
@@ -1710,6 +1891,277 @@ function deleteComment(postId,cid){
 function renderScoresPage(){
   renderScoreAdminArea();renderFullRanking();
 }
+
+
+/* ════ API 키 관리 ════ */
+const API_KEY_STORAGE = 'josamo_anthropic_key';
+
+function getApiKey(){
+  return localStorage.getItem(API_KEY_STORAGE)||'';
+}
+
+function openApiKeyModal(){
+  closeModal('modal-admin-menu');
+  var key=getApiKey();
+  var inp=document.getElementById('api-key-input');
+  var clearBtn=document.getElementById('apikey-clear-btn');
+  var status=document.getElementById('apikey-status');
+  if(inp)inp.value=key?'●'.repeat(20):'';
+  inp._hasExisting=!!key;
+  if(clearBtn)clearBtn.style.display=key?'inline-flex':'none';
+  if(status)status.style.display='none';
+  openModal('modal-apikey');
+  // 기존 키가 있으면 입력창 포커스 시 비우기
+  if(inp){
+    inp.onfocus=function(){if(inp._hasExisting){inp.value='';inp._hasExisting=false;}};
+  }
+}
+
+function saveApiKey(){
+  var val=document.getElementById('api-key-input').value.trim();
+  var status=document.getElementById('apikey-status');
+  if(!val||val==='●'.repeat(20)){
+    status.style.display='block';
+    status.innerHTML='<div class="al ale">API 키를 입력해주세요.</div>';
+    return;
+  }
+  if(!val.startsWith('sk-ant-')){
+    status.style.display='block';
+    status.innerHTML='<div class="al ale">올바른 Anthropic API 키 형식이 아닙니다. (sk-ant-로 시작)</div>';
+    return;
+  }
+  localStorage.setItem(API_KEY_STORAGE, val);
+  status.style.display='block';
+  status.innerHTML='<div class="al alo">✅ API 키가 저장됐습니다. 이 기기에서만 사용됩니다.</div>';
+  document.getElementById('apikey-clear-btn').style.display='inline-flex';
+  setTimeout(()=>closeModal('modal-apikey'),1200);
+}
+
+function clearApiKey(){
+  if(!confirm('저장된 API 키를 삭제하시겠습니까?'))return;
+  localStorage.removeItem(API_KEY_STORAGE);
+  document.getElementById('api-key-input').value='';
+  document.getElementById('apikey-clear-btn').style.display='none';
+  document.getElementById('apikey-status').innerHTML='<div class="al alw">API 키가 삭제됐습니다.</div>';
+  document.getElementById('apikey-status').style.display='block';
+}
+/* ════ AI 점수표 자동 인식 ════ */
+
+// 드래그앤드롭 이벤트 등록
+document.addEventListener('DOMContentLoaded',function(){
+  var dz=document.getElementById('ai-drop-zone');
+  if(!dz)return;
+  dz.addEventListener('dragover',function(e){e.preventDefault();dz.classList.add('drag');});
+  dz.addEventListener('dragleave',function(){dz.classList.remove('drag');});
+  dz.addEventListener('drop',function(e){
+    e.preventDefault();dz.classList.remove('drag');
+    var file=e.dataTransfer.files[0];
+    if(file&&file.type.startsWith('image/')){processScoreImage(file);}
+  });
+});
+
+function handleScoreImage(e){
+  var file=e.target.files[0];
+  if(file)processScoreImage(file);
+  e.target.value='';
+}
+
+function processScoreImage(file){
+  // 이미지 미리보기 표시
+  var reader=new FileReader();
+  reader.onload=function(ev){
+    var b64=ev.target.result;
+    // 미리보기
+    var prev=document.getElementById('ai-preview');
+    prev.style.display='block';
+    prev.innerHTML='<img src="'+b64+'" style="max-width:100%;max-height:200px;border-radius:10px;border:2px solid var(--bd);object-fit:contain">';
+    // 상태 표시
+    showAiStatus('analyzing');
+    // Claude Vision API 호출
+    callClaudeVision(b64.split(',')[1], file.type||'image/jpeg');
+  };
+  reader.readAsDataURL(file);
+}
+
+function showAiStatus(state,msg){
+  var el=document.getElementById('ai-status');
+  el.style.display='block';
+  if(state==='analyzing'){
+    el.innerHTML='<div class="al ali"><div style="display:flex;align-items:center;gap:10px"><div>🤖 AI가 점수표를 분석 중입니다...</div></div><div class="ai-progress"><div class="ai-progress-bar" style="width:60%"></div></div></div>';
+  } else if(state==='done'){
+    el.innerHTML='<div class="al alo">✅ 점수 인식이 완료됐습니다. 아래에서 확인 후 적용해주세요.</div>';
+  } else if(state==='error'){
+    el.innerHTML='<div class="al ale">❌ '+(msg||'인식 중 오류가 발생했습니다. 다시 시도해주세요.')+'</div>';
+  }
+}
+
+async function callClaudeVision(base64Data, mediaType){
+  var mid=document.getElementById('score-meeting-sel')&&document.getElementById('score-meeting-sel').value;
+  var memberNames=D.members.map(function(m){return m.name;}).join(', ');
+
+  // API 키 확인
+  var apiKey=getApiKey();
+  if(!apiKey){
+    showAiStatus('error','API 키가 설정되지 않았습니다.<br>관리자 배지 클릭 → <strong>🤖 AI API 키 설정</strong>에서 입력해주세요.');
+    return;
+  }
+
+  var prompt='이 이미지는 볼링 점수표입니다.\n'
+    +'현재 등록된 회원 이름 목록: '+memberNames+'\n\n'
+    +'점수표에서 각 선수별 게임 점수를 읽어주세요.\n'
+    +'회원 이름 목록과 비교해서 가장 유사한 이름으로 매칭해주세요.\n'
+    +'응답은 반드시 아래 JSON 형식으로만 답하세요. 다른 설명은 절대 쓰지 마세요:\n'
+    +'{"scores":[{"name":"이름","games":[1게임점수,2게임점수,3게임점수]},...]}\n'
+    +'- 게임이 없으면 0으로, 2게임이면 [점수,점수,0] 형태로 입력\n'
+    +'- 이름을 인식하기 어려우면 가장 비슷한 회원 이름으로 매칭\n'
+    +'- 점수표에 없는 회원은 포함하지 마세요';
+
+  try{
+    var resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'x-api-key':apiKey,
+        'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true'
+      },
+      body:JSON.stringify({
+        model:'claude-haiku-4-5-20251001',
+        max_tokens:1000,
+        messages:[{
+          role:'user',
+          content:[
+            {type:'image',source:{type:'base64',media_type:mediaType,data:base64Data}},
+            {type:'text',text:prompt}
+          ]
+        }]
+      })
+    });
+    var data=await resp.json();
+    if(!resp.ok){
+      var errMsg=data.error&&data.error.message||'오류 코드: '+resp.status;
+      if(resp.status===401)errMsg='API 키가 올바르지 않습니다. 관리자 메뉴에서 키를 다시 확인해주세요.';
+      else if(resp.status===429)errMsg='API 사용 한도를 초과했습니다. 잠시 후 다시 시도해주세요.';
+      showAiStatus('error',errMsg);
+      return;
+    }
+    var text=data.content&&data.content[0]&&data.content[0].text||'';
+    var jsonStr=text.replace(/```json|```/g,'').trim();
+    var parsed;
+    try{ parsed=JSON.parse(jsonStr); }
+    catch(e){
+      var m2=jsonStr.match(/\{[\s\S]*\}/);
+      if(m2){try{parsed=JSON.parse(m2[0]);}catch(e2){}}
+    }
+    if(!parsed||!parsed.scores){
+      showAiStatus('error','점수표를 인식하지 못했습니다. 더 선명한 사진으로 다시 시도해주세요.');
+      return;
+    }
+    showAiStatus('done');
+    renderAiResults(parsed.scores, mid);
+  } catch(err){
+    console.error('Vision API error:',err);
+    showAiStatus('error','네트워크 오류가 발생했습니다. 다시 시도해주세요.');
+  }
+}
+
+function renderAiResults(scores, mid){
+  var area=document.getElementById('ai-result-area');
+  area.style.display='block';
+  if(!scores||!scores.length){
+    area.innerHTML='<div class="al alw">인식된 점수가 없습니다.</div>';
+    return;
+  }
+
+  // 회원 이름 매칭 — 정확히 일치 or 포함
+  var matched=scores.map(function(s){
+    var m=D.members.find(function(x){return x.name===s.name;});
+    if(!m){
+      // 유사 이름 매칭
+      m=D.members.find(function(x){
+        return x.name.includes(s.name)||s.name.includes(x.name);
+      });
+    }
+    return{...s, memberId:m?m.id:null, matchedName:m?m.name:s.name, matched:!!m};
+  });
+
+  var html='<div class="ctitle" style="margin-bottom:8px;font-size:.88rem">🤖 AI 인식 결과 — 확인 후 적용</div>';
+  html+=matched.map(function(s,idx){
+    var games=s.games||[0,0,0];
+    var validGames=games.filter(function(g){return g>0;});
+    var avg=validGames.length?Math.round(validGames.reduce(function(a,b){return a+b;},0)/validGames.length):0;
+    var memberSel='<select id="ai-member-'+idx+'" style="max-width:120px;font-size:.8rem;padding:4px 8px">'
+      +'<option value="">-- 선택 --</option>'
+      +D.members.map(function(m){
+        return'<option value="'+m.id+'"'+(m.id===s.memberId?' selected':'')+'>'+m.name+'</option>';
+      }).join('')
+      +'</select>';
+    return'<div class="ai-result-row" style="'+(s.matched?'':'border-color:var(--ac2);background:#fff8f8')+'">'
+      +'<span class="name">'+memberSel+'</span>'
+      +'<span class="scores">'
+      +games.slice(0,3).map(function(g,i){
+        return'<div><div style="font-size:.64rem;color:var(--mu);text-align:center">'+(i+1)+'G</div>'
+          +'<input class="ai-score-badge" type="number" min="0" max="300" value="'+(g||'')+'" id="ai-score-'+idx+'-'+i+'" style="width:54px;padding:3px 6px;font-size:.84rem" oninput="updateAiAvg('+idx+')" placeholder="0"></div>';
+      }).join('')
+      +'</span>'
+      +'<span id="ai-avg-'+idx+'" style="font-size:.76rem;color:var(--mu);min-width:56px">'+(avg?'평균 '+avg:'')+'</span>'
+      +(s.matched?'<span style="color:var(--ac3);font-size:.72rem">✅ 매칭</span>':'<span style="color:var(--ac2);font-size:.72rem">⚠️ 확인필요</span>')
+      +'</div>';
+  }).join('');
+
+  html+='<div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">'
+    +'<button class="btn bg2" onclick="clearAiResult()">✕ 취소</button>'
+    +'<button class="btn bp" onclick="applyAiScores()">✅ 점수표에 적용</button>'
+    +'</div>';
+  area.innerHTML=html;
+  // 평균 초기화
+  matched.forEach(function(_,idx){updateAiAvg(idx);});
+}
+
+function updateAiAvg(idx){
+  var games=[0,1,2].map(function(i){return parseInt(document.getElementById('ai-score-'+idx+'-'+i)&&document.getElementById('ai-score-'+idx+'-'+i).value)||0;});
+  var valid=games.filter(function(g){return g>0;});
+  var el=document.getElementById('ai-avg-'+idx);
+  if(el)el.textContent=valid.length?('평균 '+Math.round(valid.reduce(function(a,b){return a+b;},0)/valid.length)):'';
+}
+
+function clearAiResult(){
+  document.getElementById('ai-result-area').style.display='none';
+  document.getElementById('ai-result-area').innerHTML='';
+  document.getElementById('ai-status').style.display='none';
+  document.getElementById('ai-preview').style.display='none';
+}
+
+function applyAiScores(){
+  var mid=document.getElementById('score-meeting-sel')&&document.getElementById('score-meeting-sel').value;
+  if(!mid){alert('먼저 모임을 선택해주세요.');return;}
+  var rows=document.getElementById('ai-result-area').querySelectorAll('.ai-result-row');
+  var applied=0;
+  rows.forEach(function(row,idx){
+    var memberId=document.getElementById('ai-member-'+idx)&&document.getElementById('ai-member-'+idx).value;
+    if(!memberId)return;
+    var g0=parseInt(document.getElementById('ai-score-'+idx+'-0')&&document.getElementById('ai-score-'+idx+'-0').value)||0;
+    var g1=parseInt(document.getElementById('ai-score-'+idx+'-1')&&document.getElementById('ai-score-'+idx+'-1').value)||0;
+    var g2=parseInt(document.getElementById('ai-score-'+idx+'-2')&&document.getElementById('ai-score-'+idx+'-2').value)||0;
+    // score-input-rows 에 있는 해당 회원 입력 필드에 반영
+    var s0=document.getElementById('sc-'+memberId+'-0');
+    var s1=document.getElementById('sc-'+memberId+'-1');
+    var s2=document.getElementById('sc-'+memberId+'-2');
+    if(s0){s0.value=g0||'';s0.dispatchEvent(new Event('input'));}
+    if(s1){s1.value=g1||'';s1.dispatchEvent(new Event('input'));}
+    if(s2){s2.value=g2||'';s2.dispatchEvent(new Event('input'));}
+    applied++;
+  });
+  if(applied>0){
+    document.getElementById('ai-status').innerHTML='<div class="al alo">✅ '+applied+'명의 점수가 아래 입력란에 반영됐습니다. 확인 후 💾 저장을 눌러주세요.</div>';
+    document.getElementById('ai-result-area').style.display='none';
+    // 페이지 스크롤 — 점수 입력 영역으로
+    var rows=document.getElementById('score-input-rows');
+    if(rows)rows.scrollIntoView({behavior:'smooth',block:'start'});
+  } else {
+    alert('적용할 점수가 없습니다. 회원을 선택해주세요.');
+  }
+}
 function renderScoreAdminArea(){
   const area=document.getElementById('score-admin-area');
   const badge=document.getElementById('score-admin-badge');
@@ -1729,6 +2181,20 @@ function renderScoreAdminArea(){
     <button class="btn bp sm" onclick="saveScores()" style="margin-top:16px">💾 저장</button>
   </div>
   <div class="al ali" style="font-size:.74rem;margin-bottom:8px">💡 출석 탭에서 모임을 추가하거나, 위 버튼으로 새 모임을 바로 만들 수 있습니다.</div>
+  <!-- AI 점수 스캐너 -->
+  <div id="ai-score-panel" style="margin-bottom:14px">
+    <div class="ctitle" style="margin-bottom:10px">📸 점수표 사진으로 자동 입력 <span style="font-size:.72rem;color:var(--mu);font-weight:400">(AI 자동 인식)</span></div>
+    <div class="ai-drop" id="ai-drop-zone" onclick="document.getElementById('ai-file-input').click()">
+      <input type="file" id="ai-file-input" accept="image/*" onchange="handleScoreImage(event)">
+      <div style="font-size:2rem;margin-bottom:6px">📷</div>
+      <div style="font-weight:700;color:var(--bl);font-size:.9rem">점수표 사진을 여기에 올려주세요</div>
+      <div style="font-size:.78rem;color:var(--mu);margin-top:4px">클릭하거나 사진을 드래그하여 업로드</div>
+      <div style="font-size:.72rem;color:var(--bdd);margin-top:3px">JPG · PNG · HEIC 등 모든 이미지 형식 지원</div>
+    </div>
+    <div id="ai-status" style="display:none;margin-top:10px"></div>
+    <div id="ai-preview" style="display:none;margin-top:10px"></div>
+    <div id="ai-result-area" style="display:none;margin-top:12px"></div>
+  </div>
   <div id="score-input-rows"></div>`;
 }
 function openAddMeetingFromScore(){
