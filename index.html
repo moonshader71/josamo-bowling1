@@ -127,6 +127,11 @@ button.row:hover{background:var(--soft)}
 .sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
 .sw.on{background:var(--green)}
 .sw.on::after{transform:translateX(18px)}
+.pw-wrap{position:relative}
+.pw-wrap input{padding-right:48px}
+.pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--mut);border-radius:8px}
+.pw-eye svg{width:21px;height:21px}
+.pw-eye:hover{color:var(--ink)}
 .err{background:var(--redbg);color:var(--red);font-size:13.5px;padding:9px 12px;border-radius:9px;margin-bottom:12px}
 .note{background:var(--soft);border-radius:10px;padding:11px 13px;font-size:13.5px;color:var(--mut)}
 
@@ -300,7 +305,7 @@ const MODE = FB_CFG ? 'firebase' : 'local';
 const MAIL = p => `${p}@josamo.app`;
 
 const DEFAULT_CFG = {
-  clubName:'조사모', place:'플렉스 볼링센터', meetingTime:'18:40',
+  clubName:'조사모', place:'플렉스 볼링센터', meetingTime:'18:40', voteClose:'16:00',
   annualFee:240000, meetingFee:20000, uniformFine:2000, teamFine:5000,
   openingBalance:0, startDate:`${new Date().getFullYear()}-01-01`,
   hcBase:200, hcRate:80, hcGames:9, hcMinGames:3, hcMax:60
@@ -532,10 +537,15 @@ function allMeetings(){
 const getMeeting = date => allMeetings().find(m => m.date === date) || {date, time:C().meetingTime, place:C().place, status:'scheduled'};
 function mStart(m){ const d = parseYmd(m.date); const [h,mi] = String(m.time||C().meetingTime).split(':').map(Number); d.setHours(h, mi, 0, 0); return d; }
 function vOpen(m){ const d = parseYmd(m.date); d.setDate(d.getDate()-4); d.setHours(12,0,0,0); return d; }   // 전주 금요일 12시
+function vClose(m){   // 정모 당일 오후 4시 마감 (모임이 더 일찍 시작하면 시작 시각에 마감)
+  const d = parseYmd(m.date); const [h,mi] = String(C().voteClose || '16:00').split(':').map(Number); d.setHours(h, mi, 0, 0);
+  const s = mStart(m); return d < s ? d : s;
+}
+const closeTxt = m => { const c = vClose(m); return hm(`${pad(c.getHours())}:${pad(c.getMinutes())}`); };
 function vState(m){
   if (m.status === 'canceled') return 'canceled';
   const n = new Date();
-  if (n >= mStart(m)) return 'closed';
+  if (n >= vClose(m)) return 'closed';
   if (n >= vOpen(m) || m.voteEarly) return 'open';
   return 'before';
 }
@@ -683,6 +693,8 @@ const ICON = {
   admin:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
   more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'
 };
+const EYE = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 const PIN = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2.6 0 3.6 2.3 3.2 5-.3 2-1.6 3.2-1.4 4.8.3 2.6 4.2 5.4 4.2 11 0 4.6-2.6 7.2-6 7.2s-6-2.6-6-7.2c0-5.6 3.9-8.4 4.2-11 .2-1.6-1.1-2.8-1.4-4.8C12.4 4.3 13.4 2 16 2z" fill="#FAFAF7"/><path d="M13.6 9.6h4.8M13.4 11.6h5.2" stroke="#C42F3B" stroke-width="1.5"/></svg>`;
 
@@ -772,7 +784,7 @@ function authHTML(){
       <form id="authform" autocomplete="on">
         ${authTab === 'signup' ? `<div class="field"><label for="a-name">이름</label><input id="a-name" autocomplete="name" placeholder="홍길동" required></div>` : ''}
         <div class="field"><label for="a-phone">휴대폰 번호</label><input id="a-phone" type="tel" inputmode="numeric" autocomplete="username" placeholder="010-1234-5678" required></div>
-        <div class="field"><label for="a-pw">비밀번호${authTab==='signup' ? ' (6자 이상)' : ''}</label><input id="a-pw" type="password" autocomplete="${authTab==='signup'?'new-password':'current-password'}" required></div>
+        <div class="field"><label for="a-pw">비밀번호${authTab==='signup' ? ' (6자 이상)' : ''}</label><div class="pw-wrap"><input id="a-pw" type="password" autocomplete="${authTab==='signup'?'new-password':'current-password'}" required><button type="button" class="pw-eye" data-act="pw-eye" data-t="a-pw" aria-label="비밀번호 보기" aria-pressed="false">${EYE}</button></div></div>
         <button class="btn wide" type="submit">${authTab === 'login' ? '로그인' : '가입 신청하기'}</button>
       </form>
       ${authTab === 'signup' ? `<p class="sm mut" style="margin-top:12px">가입 신청 후 관리자가 승인하면 사용할 수 있어요.${MODE==='firebase' && !S.cfgExists ? '' : ''}</p>` : ''}
@@ -870,7 +882,7 @@ function heroHTML(m){
   let body = '';
   if (st === 'canceled') body = `<div class="hero-cancel">이번 모임은 쉬어요${m.note ? ` — ${esc(m.note)}` : ''}</div>`;
   else {
-    const stateTxt = st === 'open' ? `참석 투표 중이에요. 모임 시작 전까지 바꿀 수 있어요.` : st === 'before' ? `참석 투표는 ${fmtDate(ymd(vOpen(m)))} 낮 12시에 열려요.` : `투표가 마감됐어요.`;
+    const stateTxt = st === 'open' ? `참석 투표 중이에요. 모임 당일 ${closeTxt(m)}까지 바꿀 수 있어요.` : st === 'before' ? `참석 투표는 ${fmtDate(ymd(vOpen(m)))} 낮 12시에 열려요.` : `투표가 마감됐어요.`;
     const can = st === 'open' && !!me;
     body = `<p class="hero-state">${stateTxt}</p>
       <div class="vbtns">${Object.entries(VOTE).map(([k,l]) => `<button class="vbtn ${k} ${mine===k?'on':''}" data-act="vote" data-date="${m.date}" data-choice="${k}" ${can?'':'disabled'} aria-pressed="${mine===k}"><span class="num">${t.by[k].length}</span>${l}</button>`).join('')}</div>
@@ -903,7 +915,7 @@ function vMeet(sub){
         <div><div class="h2">${fmtDate(m.date)} ${hm(m.time)}</div><div class="sm mut">${esc(m.place)}</div></div>
         <span class="chip ${st==='open'?'ok':st==='canceled'?'bad':''}">${stTxt}</span></div>
         <div class="vbar">${['yes','meal','no'].map(k => `<i style="width:${t.by[k].length/tot*100}%;background:var(--${k==='yes'?'green':k==='no'?'red':'wood2'})"></i>`).join('')}</div>
-        <div class="sm mut">${t.total}명 중 ${t.total - t.none.length}명 응답</div></div>
+        <div class="sm mut">${t.total}명 중 ${t.total - t.none.length}명 응답&nbsp;&nbsp;투표 마감 ${fmtDate(m.date)} ${closeTxt(m)}</div></div>
       <div class="vcols">${['yes','meal','no'].map(k => `<div class="vcol ${k}"><h4><span>${VOTE[k]}</span><span class="num">${t.by[k].length}</span></h4>
         <div class="names">${t.by[k].map(v => `<span class="nm ${me && v.memberId===me.id ? 'me' : ''}">${esc(mname(v.memberId))}</span>`).join('') || '<span class="sm mut">없음</span>'}</div></div>`).join('')}</div>
       <div class="pad" style="border-top:1px solid var(--line)"><div class="lbl">아직 응답 안 함 (${t.none.length}명)</div>
@@ -1182,6 +1194,7 @@ function vAdmin(){
   <div class="sechead"><h2 class="h2">모임·회비 설정</h2></div>
   <div class="panel pad">
     <div class="frow">${f('c-place','모임 장소',c.place,'text')}${f('c-time','시작 시간',c.meetingTime,'time')}</div>
+    <div class="frow">${f('c-vclose','투표 마감 (모임 당일)',c.voteClose||'16:00','time')}<div></div></div>
     <div class="frow">${f('c-annual','연회비 (원)',c.annualFee)}${f('c-mfee','정기모임 참가비 (원)',c.meetingFee)}</div>
     <div class="frow">${f('c-uni','유니폼 미착용 벌금 (원)',c.uniformFine)}${f('c-team','진팀 벌금 기본값 (1인, 원)',c.teamFine)}</div>
     <div class="frow">${f('c-open','장부 이월금 (원)',c.openingBalance)}${f('c-start','기록 시작일',c.startDate,'date')}</div>
@@ -1312,6 +1325,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { const t = e.target.closest('[data-change]'); if (t && A[t.dataset.change]) A[t.dataset.change](t, e); });
 
 A.noop = () => {};
+A['pw-eye'] = t => { const el = document.getElementById(t.dataset.t); if (!el) return; const show = el.type === 'password'; el.type = show ? 'text' : 'password'; t.innerHTML = show ? EYE_OFF : EYE; t.setAttribute('aria-pressed', show); t.setAttribute('aria-label', show ? '비밀번호 숨기기' : '비밀번호 보기'); };
 A.go = t => { closeModal(); go(t.dataset.to); };
 A.close = () => { draft = null; closeModal(); };
 A['modal-bg'] = () => { if (draft && !confirm('저장하지 않고 닫을까요?')) return; draft = null; closeModal(); };
@@ -1620,7 +1634,7 @@ A.role = async t => {
 };
 A['reset-pw'] = async t => { const p = prompt('새 비밀번호 (6자 이상)'); if (!p || p.length < 6) return; await Local.resetPw(t.dataset.uid, p); toast('비밀번호를 바꿨어요'); };
 A['cfg-save'] = async () => {
-  const doc = {place: val('c-place') || DEFAULT_CFG.place, meetingTime: val('c-time') || '18:40', annualFee: num('c-annual'), meetingFee: num('c-mfee'), uniformFine: num('c-uni'), teamFine: num('c-team'),
+  const doc = {place: val('c-place') || DEFAULT_CFG.place, meetingTime: val('c-time') || '18:40', voteClose: val('c-vclose') || '16:00', annualFee: num('c-annual'), meetingFee: num('c-mfee'), uniformFine: num('c-uni'), teamFine: num('c-team'),
     openingBalance: Math.round(+val('c-open') || 0), startDate: val('c-start') || DEFAULT_CFG.startDate,
     hcBase: num('c-hb') || 200, hcRate: num('c-hr'), hcGames: Math.max(1, num('c-hg')), hcMinGames: Math.max(1, num('c-hm')), hcMax: num('c-hx')};
   if (await save('config', 'app', doc, true)) toast('설정을 저장했어요');
@@ -1628,8 +1642,8 @@ A['cfg-save'] = async () => {
 A.backup = () => { const o = {exportedAt:iso(), cfg:S.cfg}; for (const k of DATA_KEYS) o[k] = k === 'accounts' ? Object.fromEntries(Object.entries(S.accounts).map(([k2,v]) => { const {pw, ...rest} = v; return [k2, rest]; })) : S[k]; download(`${C().clubName}_백업_${today()}.json`, JSON.stringify(o, null, 1), 'application/json'); };
 A['demo-reset'] = async () => { if (!confirm('체험 데이터를 처음 상태로 되돌릴까요?')) return; localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_SES); location.hash = ''; location.reload(); };
 A['pw-change'] = () => modal(mh('비밀번호 바꾸기') + `
-  <div class="field" style="margin-top:10px"><label for="pw-old">지금 비밀번호</label><input id="pw-old" type="password" autocomplete="current-password"></div>
-  <div class="field"><label for="pw-new">새 비밀번호 (6자 이상)</label><input id="pw-new" type="password" autocomplete="new-password"></div>
+  <div class="field" style="margin-top:10px"><label for="pw-old">지금 비밀번호</label><div class="pw-wrap"><input id="pw-old" type="password" autocomplete="current-password"><button type="button" class="pw-eye" data-act="pw-eye" data-t="pw-old" aria-label="비밀번호 보기" aria-pressed="false">${EYE}</button></div></div>
+  <div class="field"><label for="pw-new">새 비밀번호 (6자 이상)</label><div class="pw-wrap"><input id="pw-new" type="password" autocomplete="new-password"><button type="button" class="pw-eye" data-act="pw-eye" data-t="pw-new" aria-label="비밀번호 보기" aria-pressed="false">${EYE}</button></div></div>
   <div class="mfoot"><button class="btn ghost" data-act="close">취소</button><button class="btn" data-act="pw-save">바꾸기</button></div>`);
 A['pw-save'] = async () => { const o = $('#pw-old').value, n = $('#pw-new').value; if (n.length < 6) return toast('새 비밀번호는 6자 이상이에요'); try { await DB.changePw(o, n); closeModal(); toast('비밀번호를 바꿨어요'); } catch(e) { toast(e.message); } };
 A.install = () => modal(mh('홈 화면에 앱으로 추가') + `<div class="panel list" style="margin-top:12px">
