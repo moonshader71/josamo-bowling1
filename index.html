@@ -271,6 +271,7 @@ button.row:hover{background:var(--soft)}
 .demobox{margin-top:16px;width:100%;max-width:380px;border:1px dashed rgba(255,255,255,.3);border-radius:14px;padding:14px;font-size:13.5px;color:rgba(255,255,255,.8)}
 .demobox .opts{margin-top:10px}
 .demobox .btn{flex:1;background:var(--wood);color:var(--ink)}
+.guidelink{margin-top:16px;color:rgba(255,255,255,.82);font-size:14.5px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
 .gate{max-width:420px;text-align:center}
 .gate p{color:rgba(255,255,255,.75);margin:10px 0 18px}
 
@@ -789,6 +790,7 @@ function authHTML(){
       </form>
       ${authTab === 'signup' ? `<p class="sm mut" style="margin-top:12px">가입 신청 후 관리자가 승인하면 사용할 수 있어요.${MODE==='firebase' && !S.cfgExists ? '' : ''}</p>` : ''}
     </div>
+    <a class="guidelink" href="guide.html" target="_blank" rel="noopener">처음이세요? 사용설명서 보기</a>
     <div id="demo-slot">${demoBox()}</div>
   </div>`;
 }
@@ -1163,12 +1165,15 @@ function vMe(){
     <button class="row" data-act="pw-change"><div class="main"><div class="t">비밀번호 바꾸기</div></div></button>
     ${realAdmin() ? `<button class="row" data-act="toggle-view"><div class="main"><div class="t">${VIEW_MEMBER ? '관리자 화면으로 돌아가기' : '회원 화면으로 보기'}</div><div class="s">회원들에게 어떻게 보이는지 확인할 수 있어요</div></div></button>` : ''}
     <button class="row" data-act="install"><div class="main"><div class="t">홈 화면에 앱으로 추가하기</div></div></button>
+    <a class="row" href="guide.html" target="_blank" rel="noopener" style="text-decoration:none"><div class="main"><div class="t">사용설명서</div><div class="s">처음 쓰는 법, 투표, 게시판, 자주 묻는 질문</div></div></a>
     <button class="row" data-act="logout"><div class="main"><div class="t" style="color:var(--red)">로그아웃</div></div></button></div>`;
   return h;
 }
 function vMore(){
   return `<h1 class="h1">더보기</h1><div class="panel list">
     ${[['members','members','회원 명단'],['meet/att','meet','출결 현황'],['meet/hc','meet','핸디캡'],['fees/book','fees','장부'],['me','me','내 정보'], ...(realAdmin() ? [['admin','admin','관리']] : [])].map(([to,ic,l]) => `<button class="row" data-act="${to==='admin' && VIEW_MEMBER ? 'toggle-view-admin' : 'go'}" data-to="${to}"><span style="width:22px;height:22px;display:flex">${icon(ic)}</span><div class="main"><div class="t">${l}</div></div></button>`).join('')}
+    <a class="row" href="guide.html" target="_blank" rel="noopener" style="text-decoration:none"><span style="width:22px;height:22px;display:flex">${icon('board')}</span><div class="main"><div class="t">사용설명서</div></div></a>
+    <button class="row" data-act="install"><span style="width:22px;height:22px;display:flex">${icon('home')}</span><div class="main"><div class="t">홈 화면에 앱으로 추가하기</div></div></button>
     <button class="row" data-act="logout"><span style="width:22px"></span><div class="main"><div class="t" style="color:var(--red)">로그아웃</div></div></button></div>`;
 }
 
@@ -1647,9 +1652,11 @@ A['pw-change'] = () => modal(mh('비밀번호 바꾸기') + `
   <div class="mfoot"><button class="btn ghost" data-act="close">취소</button><button class="btn" data-act="pw-save">바꾸기</button></div>`);
 A['pw-save'] = async () => { const o = $('#pw-old').value, n = $('#pw-new').value; if (n.length < 6) return toast('새 비밀번호는 6자 이상이에요'); try { await DB.changePw(o, n); closeModal(); toast('비밀번호를 바꿨어요'); } catch(e) { toast(e.message); } };
 A.install = () => modal(mh('홈 화면에 앱으로 추가') + `<div class="panel list" style="margin-top:12px">
-  <div class="pad"><b>아이폰 (Safari)</b><p class="sm mut" style="margin-top:4px">아래쪽 공유 버튼 → '홈 화면에 추가' → 추가</p></div>
-  <div class="pad"><b>안드로이드 (Chrome, 삼성 인터넷)</b><p class="sm mut" style="margin-top:4px">오른쪽 위 메뉴(⋮) → '홈 화면에 추가' 또는 '앱 설치'</p></div></div>
-  <p class="sm mut" style="margin-top:10px">카카오톡 안에서 열었다면 오른쪽 위 메뉴에서 '다른 브라우저로 열기'를 먼저 눌러 주세요.</p>`);
+  <div class="pad"><b>아이폰 (Safari)</b><p class="sm mut" style="margin-top:4px">오른쪽 아래 <b>⋯</b> → <b>공유</b> → <b>홈 화면에 추가</b> → <b>추가</b><br>(아래 가운데에 공유 버튼 □↑이 보이면 그 버튼부터 눌러요)</p></div>
+  <div class="pad"><b>갤럭시 (삼성 인터넷)</b><p class="sm mut" style="margin-top:4px">오른쪽 아래 <b>≡</b> → <b>현재 페이지 추가</b> → <b>홈 화면</b> → <b>추가</b></p></div>
+  <div class="pad"><b>안드로이드 (Chrome)</b><p class="sm mut" style="margin-top:4px">오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b> → <b>설치</b> 또는 <b>추가</b></p></div></div>
+  <p class="sm mut" style="margin-top:10px">카카오톡에서 열었다면 먼저 다른 브라우저로 옮겨야 해요. 갤럭시는 오른쪽 아래 ⋮ → '다른 브라우저로 열기', 아이폰은 오른쪽 아래 공유 버튼 → 'Safari'를 눌러요.</p>
+  <a class="btn wide" style="margin-top:12px;text-decoration:none" href="guide.html#home" target="_blank" rel="noopener">그림으로 자세히 보기</a>`);
 
 /* ════════ 체험 데이터 ════════ */
 async function seedDemo(){
