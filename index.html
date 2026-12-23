@@ -1228,7 +1228,7 @@ function vPost(id){
   <div class="panel list">
     ${commentsHTML(id, cs)}
     <div class="pad">
-      <div style="display:flex;gap:8px;align-items:flex-end"><textarea id="cmt-in" data-keep style="min-height:46px;height:46px" placeholder="댓글을 남겨 주세요"></textarea><button class="btn" data-act="cmt-add" data-id="${id}">등록</button></div>
+      <div style="display:flex;gap:8px;align-items:flex-end"><textarea id="cmt-in" data-keep data-grow style="min-height:46px;height:46px;max-height:50vh" placeholder="댓글을 남겨 주세요"></textarea><button class="btn" data-act="cmt-add" data-id="${id}">등록</button></div>
       <div style="margin-top:8px">${emojiBtn('cmt-in')}</div>${emojiBar('cmt-in')}
     </div>
   </div>`;
@@ -1248,14 +1248,14 @@ function commentsHTML(postId, cs){
           ${c.authorUid === ME.uid ? `<button class="linkbtn sm" style="color:var(--mut)" data-act="cmt-edit" data-id="${c.id}">수정</button>` : ''}
           ${can ? `<button class="linkbtn sm" style="color:var(--mut)" data-act="cmt-del" data-id="${c.id}">삭제</button>` : ''}</span></div>
       ${orphan ? '<div class="sm mut">(원래 댓글은 삭제됐어요)</div>' : ''}
-      ${cmtEdit === c.id ? `<div style="margin-top:6px"><textarea id="cmt-ed" data-keep style="min-height:60px">${esc(c.body)}</textarea>
+      ${cmtEdit === c.id ? `<div style="margin-top:6px"><textarea id="cmt-ed" data-keep data-grow style="min-height:150px;max-height:65vh;font-size:16px;line-height:1.6">${esc(c.body)}</textarea>
         <div style="margin-top:6px;display:flex;gap:8px">${emojiBtn('cmt-ed')}<span style="flex:1"></span><button class="btn small ghost" data-act="cmt-edit-cancel">취소</button><button class="btn small" data-act="cmt-edit-save" data-id="${c.id}">저장</button></div>${emojiBar('cmt-ed')}</div>`
         : `<p>${c.replyToName ? `<span class="at">@${esc(c.replyToName)}</span> ` : ''}${linkify(esc(c.body))}</p>`}
     </div>`;
   };
   const box = c => replyOpen === c.id ? `<div class="cmt reply rbox">
       <div class="sm mut" style="margin-bottom:6px">${esc(c.authorName)} 님에게 답글</div>
-      <div style="display:flex;gap:8px;align-items:flex-end"><textarea id="rep-in" data-keep style="min-height:44px;height:44px" placeholder="답글을 남겨 주세요"></textarea><button class="btn small" data-act="reply-add" data-id="${c.id}" data-post="${postId}">등록</button></div>
+      <div style="display:flex;gap:8px;align-items:flex-end"><textarea id="rep-in" data-keep data-grow style="min-height:44px;height:44px;max-height:50vh" placeholder="답글을 남겨 주세요"></textarea><button class="btn small" data-act="reply-add" data-id="${c.id}" data-post="${postId}">등록</button></div>
       <div style="margin-top:6px;display:flex;gap:8px">${emojiBtn('rep-in')}<button class="btn small ghost" data-act="reply-close">취소</button></div>${emojiBar('rep-in')}
     </div>` : '';
   return top.map(c => one(c, false) + box(c) + kids(c.id).map(r => one(r, true) + box(r)).join('')).join('');
@@ -1967,6 +1967,7 @@ A.emo = t => {
   const s = el.selectionStart ?? el.value.length, e2 = el.selectionEnd ?? s;
   el.value = el.value.slice(0, s) + t.dataset.e + el.value.slice(e2);
   const pos = s + t.dataset.e.length; el.selectionStart = el.selectionEnd = pos;
+  if (el.hasAttribute('data-grow')) growTA(el);
   if (window.innerWidth > 700) el.focus();
 };
 document.addEventListener('mousedown', e => { if (e.target.closest('.emo button,[data-act="emoji"]')) e.preventDefault(); });
@@ -1981,7 +1982,10 @@ A['cmt-del'] = async t => {
   const hasKids = Object.values(S.comments).some(c => c.parentId === t.dataset.id);
   if (confirm(hasKids ? '이 댓글을 삭제할까요? 달린 답글은 남아요.' : '댓글을 삭제할까요?')) await remove('comments', t.dataset.id);
 };
-A['cmt-edit'] = t => { cmtEdit = t.dataset.id; replyOpen = null; renderView(); setTimeout(() => { const el = $('#cmt-ed'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 30); };
+/* 입력칸이 내용에 맞춰 늘어나요 (data-grow) */
+function growTA(el){ el.style.height = 'auto'; el.style.height = el.scrollHeight + 3 + 'px'; }
+document.addEventListener('input', e => { if (e.target.matches && e.target.matches('textarea[data-grow]')) growTA(e.target); });
+A['cmt-edit'] = t => { cmtEdit = t.dataset.id; replyOpen = null; renderView(); setTimeout(() => { const el = $('#cmt-ed'); if (el) { growTA(el); el.scrollIntoView({block:'center', behavior:'smooth'}); el.focus({preventScroll:true}); el.setSelectionRange(el.value.length, el.value.length); } }, 30); };
 A['cmt-edit-cancel'] = () => { cmtEdit = null; renderView(); };
 A['cmt-edit-save'] = async t => {
   const el = $('#cmt-ed'); const body = el ? el.value.trim() : ''; if (!body) return toast('내용을 입력해 주세요');
