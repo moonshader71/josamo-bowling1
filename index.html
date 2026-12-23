@@ -1218,6 +1218,7 @@ function vPost(id){
       <h1 class="h1" style="margin:4px 0 6px">${esc(p.title)}</h1>
       <div class="sm mut">${esc(p.authorName)}&nbsp;&nbsp;${new Date(p.createdAt).toLocaleString('ko-KR',{dateStyle:'medium',timeStyle:'short'})}&nbsp;&nbsp;조회 ${p.views||0}${p.updatedAt && p.updatedAt !== p.createdAt ? '&nbsp;&nbsp;(수정됨)' : ''}</div></div>
     <div class="pbody">${linkify(esc(p.body))}</div>
+    ${p.imagesArchived ? `<p class="sm mut" style="padding:0 16px 14px">📦 사진 ${p.imagesArchived}장은 저장 공간 정리로 보관 파일로 옮겨졌어요.</p>` : ''}
     ${p.images?.length ? `<div style="padding:0 16px 16px">${imagesHTML(p.images)}</div>` : ''}
     ${cat === 'suggest' && isAdmin() ? `<div class="pad" style="border-top:1px solid var(--line)"><div class="lbl">진행 상황 (관리자)</div><div class="opts">${Object.entries(STATUS).map(([k, [l]]) => `<button class="opt ${(p.status||'new') === k ? 'on' : ''}" data-act="post-status" data-id="${id}" data-v="${k}">${l}</button>`).join('')}</div></div>` : ''}
     ${mine || isAdmin() ? `<div class="pad" style="border-top:1px solid var(--line);display:flex;gap:8px">${mine || isAdmin() ? `<button class="btn small ghost" data-act="post-edit" data-id="${id}">수정</button>` : ''}<button class="btn small ghost" style="color:var(--red)" data-act="post-del" data-id="${id}">삭제</button></div>` : ''}
@@ -1233,7 +1234,7 @@ function vPost(id){
   </div>`;
 }
 /* 댓글 + 답글 (한 단계까지 들여쓰기) */
-let replyOpen = null;
+let replyOpen = null, cmtEdit = null;
 function commentsHTML(postId, cs){
   const top = cs.filter(c => !c.parentId || !S.comments[c.parentId]);
   const kids = pid => cs.filter(c => c.parentId === pid);
@@ -1241,12 +1242,15 @@ function commentsHTML(postId, cs){
     const can = c.authorUid === ME.uid || isAdmin();
     const orphan = c.parentId && !S.comments[c.parentId];
     return `<div class="cmt ${isReply ? 'reply' : ''}">
-      <div class="h"><b>${esc(c.authorName)}</b><span>${fmtDT(c.createdAt)}</span>
+      <div class="h"><b>${esc(c.authorName)}</b><span>${fmtDT(c.createdAt)}${c.updatedAt ? ' (수정됨)' : ''}</span>
         <span style="margin-left:auto;display:flex;gap:12px">
           <button class="linkbtn sm" data-act="reply-open" data-id="${c.id}">답글</button>
+          ${c.authorUid === ME.uid ? `<button class="linkbtn sm" style="color:var(--mut)" data-act="cmt-edit" data-id="${c.id}">수정</button>` : ''}
           ${can ? `<button class="linkbtn sm" style="color:var(--mut)" data-act="cmt-del" data-id="${c.id}">삭제</button>` : ''}</span></div>
       ${orphan ? '<div class="sm mut">(원래 댓글은 삭제됐어요)</div>' : ''}
-      <p>${c.replyToName ? `<span class="at">@${esc(c.replyToName)}</span> ` : ''}${linkify(esc(c.body))}</p>
+      ${cmtEdit === c.id ? `<div style="margin-top:6px"><textarea id="cmt-ed" data-keep style="min-height:60px">${esc(c.body)}</textarea>
+        <div style="margin-top:6px;display:flex;gap:8px">${emojiBtn('cmt-ed')}<span style="flex:1"></span><button class="btn small ghost" data-act="cmt-edit-cancel">취소</button><button class="btn small" data-act="cmt-edit-save" data-id="${c.id}">저장</button></div>${emojiBar('cmt-ed')}</div>`
+        : `<p>${c.replyToName ? `<span class="at">@${esc(c.replyToName)}</span> ` : ''}${linkify(esc(c.body))}</p>`}
     </div>`;
   };
   const box = c => replyOpen === c.id ? `<div class="cmt reply rbox">
@@ -1410,7 +1414,9 @@ function vAdmin(){
 
   <div class="sechead"><h2 class="h2">데이터</h2></div>
   <div class="panel list">
+    ${storageRow()}
     <button class="row" data-act="archive-open"><div class="main"><div class="t">게시판 보관용 파일 내려받기</div><div class="s">글·사진·댓글을 브라우저로 열어 보는 파일 하나로 저장해요. 구글 드라이브나 PC에 보관하세요</div></div></button>
+    <button class="row" data-act="purge-open"><div class="main"><div class="t">오래된 사진 정리</div><div class="s">보관용 파일을 받은 뒤, 지정한 해까지 올린 사진만 지워 공간을 비워요. 글과 댓글은 남아요</div></div></button>
     <button class="row" data-act="backup"><div class="main"><div class="t">전체 데이터 백업 받기</div><div class="s">회원, 회비, 출결, 게시판을 파일 하나로 저장해요</div></div></button>
     ${MODE === 'local' ? `<button class="row" data-act="demo-reset"><div class="main"><div class="t" style="color:var(--red)">체험 데이터 처음 상태로 되돌리기</div></div></button>` : ''}
   </div>
@@ -1814,6 +1820,7 @@ A['post-save'] = async t => {
   const removed = (old?.images || []).filter(x => !images.includes(x));
   const doc = old ? {...old, title, body, notice, cat: notice ? 'free' : postDraft.cat, images, updatedAt:iso()}
     : {title, body, notice, cat: notice ? 'free' : postDraft.cat, status: postDraft.cat === 'suggest' && !notice ? 'new' : null, images, authorUid:ME.uid, authorId:me?.id||null, authorName:me?.name||a?.name||'회원', createdAt:iso(), views:0};
+  doc.imgSize = Object.fromEntries(postDraft.imgs.map(x => [x.id, x.data ? x.data.length : (old?.imgSize?.[x.id] || 0)]).filter(([, v]) => v));
   delete doc.id;
   if (await save('posts', id, doc)) {
     for (const r of removed) { try { await DB.del('postImages', r); } catch(e){} }
@@ -1882,6 +1889,45 @@ A['band-share'] = async t => {
 A['band-copy'] = async t => { const p = S.posts[t.dataset.id]; if (p && await copyText(postShareText(p, bandCmt()))) toast('글을 복사했어요. 밴드에 붙여넣으세요'); else toast('복사하지 못했어요'); };
 A['band-dl'] = t => { const p = S.posts[t.dataset.id]; (p?.images || []).forEach((id, i) => { const d = IMG[id]; if (!d || d === 'missing') return; const a = document.createElement('a'); a.href = d; a.download = `${C().clubName}_${fmtShort(p.createdAt.slice(0,10)).replace('.','')}_${i+1}.jpg`; document.body.appendChild(a); a.click(); a.remove(); }); toast('사진을 내려받았어요'); };
 
+/* 저장 공간 (어림값): 사진은 크기 기록(imgSize)이 있으면 그 값, 없으면 장당 약 0.6MB로 셈 */
+const LIMIT_MB = 1024, IMG_GUESS = 620000;
+const fmtMb = mb => mb < 10 ? mb.toFixed(1) : String(Math.round(mb));
+const imgBytes = (p, id) => p.imgSize?.[id] || (IMG[id] && IMG[id] !== 'missing' ? IMG[id].length : IMG_GUESS);
+function storageUse(){
+  let img = 0, n = 0; for (const p of Object.values(S.posts)) for (const id of p.images || []) { img += imgBytes(p, id); n++; }
+  const rest = JSON.stringify(['accounts','members','priv','meetings','fees','ledger','votes','posts','comments'].map(k => S[k])).length * 2;
+  return {mb: (img + rest) / 1048576, imgMb: img / 1048576, n};
+}
+function storageRow(){
+  const u = storageUse(); const pct = Math.min(100, u.mb / LIMIT_MB * 100);
+  return `<div class="pad"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>저장 공간 (어림값)</b><span class="num" style="font-size:18px;font-weight:600">${fmtMb(u.mb)} MB <span class="sm mut">/ 1,024 MB</span></span></div>
+    <div class="bar" style="margin-top:8px"><i style="width:${Math.max(1, pct)}%;background:${pct > 80 ? 'var(--red)' : pct > 60 ? 'var(--wood2)' : 'var(--green)'}"></i></div>
+    <div class="sm mut" style="margin-top:6px">사진 ${u.n}장이 약 ${fmtMb(u.imgMb)} MB를 써요. ${pct > 80 ? '<b style="color:var(--red)">곧 가득 차요. 보관 파일을 받고 오래된 사진을 정리해 주세요.</b>' : pct > 60 ? '절반을 넘었어요. 연말에 사진 정리를 해 주세요.' : '넉넉해요.'} 정확한 값은 Firebase 콘솔 → Firestore → 사용량에서 볼 수 있어요.</div></div>`;
+}
+A['purge-open'] = () => {
+  const years = [...new Set(Object.values(S.posts).filter(p => p.images?.length).map(p => String(p.createdAt).slice(0,4)))].sort();
+  if (!years.length) return toast('지울 사진이 없어요');
+  const opts = years.map(y => { const ps = Object.values(S.posts).filter(p => p.images?.length && String(p.createdAt).slice(0,4) <= y); const n = ps.reduce((s, p) => s + p.images.length, 0); const mb = ps.reduce((s, p) => s + p.images.reduce((t, id) => t + imgBytes(p, id), 0), 0) / 1048576;
+    return `<option value="${y}">${y}년까지 올린 사진 ${n}장 (약 ${fmtMb(mb)} MB)</option>`; }).join('');
+  modal(mh('오래된 사진 정리') + `<div class="warn" style="margin-top:12px;background:var(--redbg);border-radius:10px;padding:11px 13px;font-size:14px"><b>지운 사진은 되돌릴 수 없어요.</b> 먼저 <b>게시판 보관용 파일</b>(사진 포함)을 그 해까지 내려받아 드라이브나 PC에 보관했는지 확인해 주세요.</div>
+    <div class="field" style="margin-top:12px"><label for="pg-y">지울 범위</label><select id="pg-y">${opts}</select></div>
+    <p class="sm mut">글과 댓글은 그대로 남고, 글에는 "사진 ○장은 보관 파일로 옮겨졌어요"라고 표시돼요.</p>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-top:10px"><input id="pg-ok" type="checkbox" style="width:auto"> 보관용 파일을 받아 두었어요</label>
+    <div class="mfoot"><button class="btn ghost" data-act="close">취소</button><button class="btn danger" data-act="purge-do">사진 지우기</button></div>`);
+};
+A['purge-do'] = async t => {
+  if (!$('#pg-ok').checked) return toast("'보관용 파일을 받아 두었어요'를 체크해 주세요");
+  const y = val('pg-y'); const ps = Object.values(S.posts).filter(p => p.images?.length && String(p.createdAt).slice(0,4) <= y);
+  const total = ps.reduce((s, p) => s + p.images.length, 0);
+  if (!confirm(`${y}년까지 올린 사진 ${total}장을 지울까요? 되돌릴 수 없어요.`)) return;
+  t.disabled = true; let done = 0, fail = 0;
+  for (const p of ps) {
+    for (const id of p.images) { try { await DB.del('postImages', id); delete IMG[id]; } catch(e) { fail++; } done++; t.textContent = `지우는 중 ${done}/${total}`; }
+    await save('posts', p.id, {images: [], imgSize: null, imagesArchived: (p.imagesArchived || 0) + p.images.length}, true);
+  }
+  closeModal(); toast(fail ? `${total - fail}장을 지웠어요. ${fail}장은 지우지 못했어요` : `사진 ${total}장을 정리했어요`); renderView();
+};
+
 /* 게시판 보관용 파일 (관리자): 글·사진·댓글을 HTML 파일 하나로 */
 A['archive-open'] = () => {
   const years = [...new Set(Object.values(S.posts).map(p => String(p.createdAt).slice(0,4)))].sort().reverse();
@@ -1904,6 +1950,7 @@ A['archive-do'] = async t => {
   const cmts = pid => Object.values(S.comments).filter(c => c.postId === pid).sort((a, b) => String(a.createdAt).localeCompare(b.createdAt));
   const body = posts.map(p => `<article><div class="meta">${p.notice ? '<b class="tag">공지</b> ' : p.cat === 'suggest' ? '<b class="tag">건의·오류</b> ' : ''}${esc(p.authorName)} · ${dt(p.createdAt)}</div><h2>${esc(p.title)}</h2><div class="txt">${esc(p.body || '')}</div>
     ${withImg ? (p.images || []).map(id => IMG[id] && IMG[id] !== 'missing' ? `<img src="${IMG[id]}" alt="">` : '').join('') : (p.images?.length ? `<p class="meta">(사진 ${p.images.length}장 — 이 파일에는 빠져 있어요)</p>` : '')}
+    ${p.imagesArchived ? `<p class="meta">(사진 ${p.imagesArchived}장 — 정리하기 전에 받은 보관 파일에 있어요)</p>` : ''}
     ${cmts(p.id).length ? `<div class="cm">${cmts(p.id).map(c => `<p${c.parentId ? ' class="re"' : ''}><b>${esc(c.authorName)}</b> <span class="meta">${dt(c.createdAt)}</span><br>${c.replyToName ? '@' + esc(c.replyToName) + ' ' : ''}${esc(c.body)}</p>`).join('')}</div>` : ''}</article>`).join('');
   const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(C().clubName)} 게시판 보관 ${y === 'all' ? '전체' : y + '년'}</title>
 <style>body{font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;max-width:760px;margin:0 auto;padding:20px;color:#18202F;line-height:1.6;background:#F4F5F7}h1{font-size:24px}article{background:#fff;border:1px solid #DDE2E9;border-radius:12px;padding:16px 18px;margin:0 0 16px;break-inside:avoid}h2{font-size:19px;margin:4px 0 8px}.meta{color:#626D80;font-size:13px}.tag{background:#14213D;color:#fff;border-radius:6px;padding:1px 7px;font-size:12px}.txt{white-space:pre-wrap}img{display:block;max-width:100%;border-radius:8px;margin:10px 0}.cm{border-top:1px solid #DDE2E9;margin-top:12px;padding-top:6px;font-size:14px}.cm p{margin:8px 0}.cm .re{margin-left:22px}</style></head>
@@ -1934,7 +1981,16 @@ A['cmt-del'] = async t => {
   const hasKids = Object.values(S.comments).some(c => c.parentId === t.dataset.id);
   if (confirm(hasKids ? '이 댓글을 삭제할까요? 달린 답글은 남아요.' : '댓글을 삭제할까요?')) await remove('comments', t.dataset.id);
 };
-A['reply-open'] = t => { replyOpen = replyOpen === t.dataset.id ? null : t.dataset.id; renderView(); setTimeout(() => { const el = $('#rep-in'); if (el) { el.focus(); el.scrollIntoView({block:'center', behavior:'smooth'}); } }, 30); };
+A['cmt-edit'] = t => { cmtEdit = t.dataset.id; replyOpen = null; renderView(); setTimeout(() => { const el = $('#cmt-ed'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 30); };
+A['cmt-edit-cancel'] = () => { cmtEdit = null; renderView(); };
+A['cmt-edit-save'] = async t => {
+  const el = $('#cmt-ed'); const body = el ? el.value.trim() : ''; if (!body) return toast('내용을 입력해 주세요');
+  const c = S.comments[t.dataset.id]; if (!c) return;
+  el.blur(); cmtEdit = null;
+  if (body === c.body) return renderView();
+  if (await save('comments', c.id, {body, updatedAt:iso()}, true)) toast('댓글을 고쳤어요'); else renderView();
+};
+A['reply-open'] = t => { cmtEdit = null; replyOpen = replyOpen === t.dataset.id ? null : t.dataset.id; renderView(); setTimeout(() => { const el = $('#rep-in'); if (el) { el.focus(); el.scrollIntoView({block:'center', behavior:'smooth'}); } }, 30); };
 A['reply-close'] = () => { replyOpen = null; renderView(); };
 A['reply-add'] = async t => {
   const el = $('#rep-in'); const body = el ? el.value.trim() : ''; if (!body) return;
