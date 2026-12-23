@@ -268,6 +268,9 @@ button.row:hover{background:var(--soft)}
 .acard .ar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px}
 .acard .ar>span:first-child{width:62px;color:var(--mut);font-weight:600}
 .sc{width:62px!important;text-align:center;padding:8px 4px!important;font-family:var(--num);font-size:18px!important}
+.bank{display:flex;align-items:center;gap:12px;background:#FBF6EC;border:1px solid #EAD9B8;border-radius:14px;padding:12px 14px;margin-bottom:14px}
+.bank .bi{font-size:24px;line-height:1}.bank .bt{flex:1;min-width:0}.bank .bk{font-size:12.5px;color:var(--mut);font-weight:700}
+.bank .bn{font-family:var(--num);font-size:20px;font-weight:600;letter-spacing:.02em;line-height:1.2;word-break:break-all}.bank .bh{font-size:13.5px;color:var(--mut)}
 .scan{display:flex;gap:12px;align-items:center;border:1.5px dashed var(--lane2,#c9a46a);background:#fffaf1;border-radius:12px;padding:12px 14px;margin:0 0 12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .scan .ic{font-size:26px;line-height:1}.scan b{display:block;font-size:15px}.scan span{font-size:13px;color:var(--mut)}
 .srow{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
@@ -276,7 +279,7 @@ button.row:hover{background:var(--soft)}
 .srow .gm{font-family:'Barlow Condensed',sans-serif;font-size:18px;letter-spacing:.02em}.srow .tt{margin-left:auto;font-weight:700}
 .srow select{width:100%;margin-top:8px;padding:9px 10px;border:1.5px solid var(--line);border-radius:9px;font:inherit;background:#fff}
 .srow .hint{font-size:13px;margin-top:6px}.srow .hint.w{color:#a86a00}.srow .hint.ok{color:var(--green,#1f7a4d)}
-.srow label.chk{display:flex;gap:8px;align-items:center;font-size:13.5px;margin-top:8px}
+.srow label.chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin-top:8px}.srow label.chk input{width:auto;margin-top:3px;flex-shrink:0}
 .spin{width:38px;height:38px;border:4px solid var(--line);border-top-color:var(--ink,#14213D);border-radius:50%;animation:spin 1s linear infinite;margin:26px auto 14px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
@@ -333,7 +336,7 @@ const MAIL = p => `${p}@josamo.app`;
 const DEFAULT_CFG = {
   clubName:'조사모', place:'플렉스 볼링센터', meetingTime:'18:40', voteClose:'16:00',
   annualFee:240000, meetingFee:20000, uniformFine:2000, teamFine:5000,
-  openingBalance:0, startDate:`${new Date().getFullYear()}-01-01`,
+  openingBalance:0, startDate:`${new Date().getFullYear()}-01-01`, bankName:'', bankAccount:'', bankHolder:'',
   hcBase:200, hcRate:80, hcGames:9, hcMinGames:3, hcMax:60
 };
 const POS = ['회장','부회장','총무','재무','일반'];
@@ -1010,7 +1013,7 @@ function vHome(){
   }
   if (me) {
     const fs = feeStatus(me.id, YEAR()); const up = memberUnpaid(me.id); const upAmt = sum(up, x=>x.amount);
-    h += `<div class="sechead"><h2 class="h2">내 납부 현황</h2><button class="linkbtn" data-act="go" data-to="me">자세히</button></div>
+    h += `<div class="sechead"><h2 class="h2">내 납부 현황</h2><button class="linkbtn" data-act="go" data-to="me">자세히</button></div>${(fs.remain || upAmt) ? bankBox(true) : ''}
     <div class="panel"><div class="figs mystat">
       <div class="fig"><div class="k">${YEAR()}년 연회비 남은 금액</div><div class="v num ${fs.remain ? '' : 'green'}">${fs.remain ? n0(fs.remain) : '완납'}</div><div class="months" style="margin-top:8px">${monthCells(fs)}</div></div>
       <div class="fig"><div class="k">밀린 회비 (이번 달까지)</div><div class="v num ${fs.overdue ? 'red' : 'green'}">${fs.overdue ? n0(fs.overdue) : '없음'}</div></div>
@@ -1056,6 +1059,11 @@ function heroHTML(m){
       <p class="hero-place">${hm(m.time)}, ${esc(m.place)}</p>${body}</div>
     ${laneSvg()}
   </section>`;
+}
+function bankBox(compact){
+  const c = C();
+  if (!c.bankAccount) return isAdmin() && !compact ? `<button class="bank" style="width:100%;text-align:left" data-act="go" data-to="admin"><span class="bi">🏦</span><span class="bt"><span class="bk">회비 입금 계좌</span><br><span class="bh">아직 등록되지 않았어요. 눌러서 관리 → 모임·회비 설정에 입력하세요.</span></span></button>` : '';
+  return `<div class="bank"><span class="bi" aria-hidden="true">🏦</span><div class="bt"><div class="bk">회비 입금 계좌</div><div class="bn">${esc(c.bankAccount)}</div><div class="bh">${esc(c.bankName)}${c.bankName && c.bankHolder ? ' · ' : ''}${c.bankHolder ? `예금주 ${esc(c.bankHolder)}` : ''}</div></div><button class="btn small ghost" data-act="bank-copy">복사</button></div>`;
 }
 const monthCells = fs => Array.from({length:12}, (_,i) => `<i class="${fs.paid.includes(i+1) ? 'p' : i+1 <= fs.upTo ? 'd' : ''}" title="${i+1}월"></i>`).join('');
 
@@ -1254,7 +1262,7 @@ const linkify = s => s.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_b
 let feeYear = YEAR(), bookMonth = 'all';
 function vFees(sub){
   sub = sub || 'annual';
-  let h = `<h1 class="h1">회비·장부</h1>` + seg('fees', sub, [['annual','연회비'],['dues','참가비·벌금'],['book','장부']]);
+  let h = `<h1 class="h1">회비·장부</h1>` + bankBox() + seg('fees', sub, [['annual','연회비'],['dues','참가비·벌금'],['book','장부']]);
   if (sub === 'dues') return h + duesView();
   if (sub === 'book') return h + bookView();
   const ms = activeMembers(); const st = ms.map(m => ({m, f: feeStatus(m.id, feeYear)}));
@@ -1335,7 +1343,7 @@ function vMe(){
   if (!me) h += `<div class="note" style="margin-top:12px">계정에 회원 정보가 아직 연결되지 않았어요. 관리자에게 연결을 부탁해 주세요.</div>`;
   else {
     const fs = feeStatus(me.id, YEAR()); const up = memberUnpaid(me.id); const st = attendStats(me.id); const hc = handicap(me.id);
-    h += `<div class="sechead"><h2 class="h2">${YEAR()}년 연회비</h2></div><div class="panel pad">
+    h += `<div class="sechead"><h2 class="h2">${YEAR()}년 연회비</h2></div>${bankBox(true)}<div class="panel pad">
       <div class="mgrid">${Array.from({length:12}, (_,i) => { const p = fs.paid.includes(i+1); const d = S.fees[feeKey(me.id, YEAR())]?.months?.[i+1]; return `<div class="mcell ${p?'p':''}">${i+1}월<small>${p ? fmtShort(d) + ' 냄' : i+1 <= fs.upTo ? '미납' : '–'}</small></div>`; }).join('')}</div>
       <div style="display:flex;justify-content:space-between;margin-top:12px"><span class="mut">낸 금액 ${won(fs.paidAmt)}</span><b>${fs.remain ? `남은 금액 ${won(fs.remain)}` : '완납했어요'}</b></div></div>
     <div class="sechead"><h2 class="h2">참가비·벌금</h2></div>
@@ -1358,6 +1366,7 @@ function vMore(){
   return `<h1 class="h1">더보기</h1><div class="panel list">
     ${[['notif','bell',`알림${unreadCount() ? ` (${unreadCount()})` : ''}`],['members','members','회원 명단'],['meet/att','meet','출결 현황'],['meet/hc','meet','핸디캡'],['fees/book','fees','장부'],['me','me','내 정보'], ...(realAdmin() ? [['admin','admin','관리']] : [])].map(([to,ic,l]) => `<button class="row" data-act="${to==='admin' && VIEW_MEMBER ? 'toggle-view-admin' : 'go'}" data-to="${to}"><span style="width:22px;height:22px;display:flex">${icon(ic)}</span><div class="main"><div class="t">${l}</div></div></button>`).join('')}
     <a class="row" href="guide.html" target="_blank" rel="noopener" style="text-decoration:none"><span style="width:22px;height:22px;display:flex">${icon('board')}</span><div class="main"><div class="t">사용설명서</div></div></a>
+    ${realAdmin() ? `<a class="row" href="admin.html" target="_blank" rel="noopener" style="text-decoration:none"><span style="width:22px;height:22px;display:flex">${icon('admin')}</span><div class="main"><div class="t">관리자 설명서</div><div class="s">운영진용</div></div></a>` : ''}
     <button class="row" data-act="install"><span style="width:22px;height:22px;display:flex">${icon('home')}</span><div class="main"><div class="t">홈 화면에 앱으로 추가하기</div></div></button>
     <button class="row" data-act="logout"><span style="width:22px"></span><div class="main"><div class="t" style="color:var(--red)">로그아웃</div></div></button></div>`;
 }
@@ -1368,7 +1377,7 @@ function vAdmin(){
   const pend = Object.values(S.accounts).filter(a => a.role !== 'admin' && !a.approved).sort((a,b) => String(a.createdAt).localeCompare(b.createdAt));
   const accts = Object.values(S.accounts).filter(a => a.role === 'admin' || a.approved).sort((a,b) => (a.role==='admin'?0:1) - (b.role==='admin'?0:1) || String(a.name).localeCompare(b.name,'ko'));
   const f = (id, label, val, type='number', extra='') => `<div class="field"><label for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(val)}" ${extra}></div>`;
-  return `<h1 class="h1">관리</h1>
+  return `<div class="sechead" style="margin-top:0"><h1 class="h1" style="margin:0">관리</h1><a class="linkbtn" href="admin.html" target="_blank" rel="noopener">관리자 설명서</a></div>
   <div class="sechead" style="margin-top:0"><h2 class="h2">가입 승인 대기 <span class="num mut">${pend.length}</span></h2></div>
   <div class="panel list">${pend.map(a => { const match = activeMembers().find(m => digits(m.phone) === a.phone && !m.accountUid) || activeMembers().find(m => m.name === a.name && !m.accountUid);
     return `<div class="pad"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${esc(a.name)}</b> <span class="mut sm">${fmtPhone(a.phone)}</span><div class="sm mut">${fmtDT(a.createdAt)} 신청</div></div></div>
@@ -1377,6 +1386,7 @@ function vAdmin(){
 
   <div class="sechead"><h2 class="h2">앱 계정</h2></div>
   <div class="panel list">${accts.map(a => `<div class="row"><div class="main"><div class="t">${esc(a.name)} ${a.role==='admin' ? '<span class="chip ink">관리자</span>' : ''}</div><div class="s">${fmtPhone(a.phone)}${a.memberId ? `&nbsp;&nbsp;명단: ${esc(mname(a.memberId))}` : '&nbsp;&nbsp;명단 연결 안 됨'}</div></div>
+    ${!a.memberId ? `<button class="btn small" data-act="acct-link" data-uid="${a.id}">명단 연결</button>` : ''}
     ${a.id !== ME.uid ? `<button class="btn small ghost" data-act="role" data-uid="${a.id}">${a.role==='admin' ? '관리자 해제' : '관리자 지정'}</button>` : '<span class="sm mut">나</span>'}
     ${MODE === 'local' && a.id !== ME.uid ? `<button class="btn small ghost" data-act="reset-pw" data-uid="${a.id}">비번 초기화</button>` : ''}</div>`).join('')}</div>
   ${MODE === 'firebase' ? `<p class="sm mut" style="margin-top:8px">회원이 비밀번호를 잊으면: Firebase 콘솔 → Authentication에서 그 사용자를 삭제하고, 회원이 같은 번호로 다시 가입 신청하면 승인해 주세요. 기록은 그대로 남아요.</p>` : ''}
@@ -1387,6 +1397,9 @@ function vAdmin(){
     <div class="frow">${f('c-vclose','투표 마감 (모임 당일)',c.voteClose||'16:00','time')}<div></div></div>
     <div class="frow">${f('c-annual','연회비 (원)',c.annualFee)}${f('c-mfee','정기모임 참가비 (원)',c.meetingFee)}</div>
     <div class="frow">${f('c-uni','유니폼 미착용 벌금 (원)',c.uniformFine)}${f('c-team','진팀 벌금 기본값 (1인, 원)',c.teamFine)}</div>
+    <div class="h2" style="font-size:15px;margin:6px 0 10px">회비 입금 계좌 <span class="sm mut" style="font-weight:500">(모든 회원에게 보여요)</span></div>
+    <div class="frow">${f('c-bank','은행',c.bankName||'','text','placeholder="예: 국민은행"')}${f('c-bankh','예금주',c.bankHolder||'','text')}</div>
+    ${f('c-banka','계좌번호',c.bankAccount||'','text','inputmode="numeric" placeholder="예: 123456-01-123456"')}
     <div class="frow">${f('c-open','장부 이월금 (원)',c.openingBalance)}${f('c-start','기록 시작일',c.startDate,'date')}</div>
     <div class="h2" style="font-size:15px;margin:6px 0 10px">핸디캡 기준</div>
     <div class="frow">${f('c-hb','기준 점수',c.hcBase)}${f('c-hr','적용 비율 (%)',c.hcRate)}</div>
@@ -1881,6 +1894,7 @@ A['archive-do'] = async t => {
   download(`${C().clubName}_게시판보관_${y === 'all' ? '전체' : y}_${today()}.html`, html, 'text/html');
   closeModal(); toast('보관용 파일을 내려받았어요');
 };
+A['bank-copy'] = async () => { const c = C(); if (await copyText(`${c.bankName} ${c.bankAccount}${c.bankHolder ? ' ' + c.bankHolder : ''}`.trim())) toast('계좌번호를 복사했어요. 은행 앱에 붙여넣으세요'); else prompt('아래 계좌번호를 복사하세요', `${c.bankName} ${c.bankAccount}`); };
 A['img-view'] = t => { const d = IMG[t.dataset.id]; if (!d) return; modal(mh('사진') + `<img src="${d}" alt="첨부 사진 크게 보기" style="width:100%;border-radius:10px;margin-top:10px;display:block">`, 'wide'); };
 A.emoji = t => { const p = $(`#emo-${t.dataset.t}`); if (p) p.classList.toggle('hide'); };
 A['emo-cat'] = t => { const tg = t.dataset.t; $$(`#emo-${tg} .emo-tabs button`).forEach(b => b.classList.toggle('on', b === t)); $$(`[data-g^="${tg}-"]`).forEach(g => g.classList.toggle('hide', g.dataset.g !== `${tg}-${t.dataset.c}`)); };
@@ -2009,7 +2023,14 @@ A.approve = async t => {
   const a = S.accounts[t.dataset.uid]; let mid = t.dataset.mid;
   if (!mid) { mid = newId(); if (!await save('members', mid, {name:a.name, phone:a.phone, position:'일반', joinDate:today(), status:'active', accountUid:a.id})) return; }
   else if (!await save('members', mid, {accountUid:a.id, phone: S.members[mid].phone || a.phone}, true)) return;
-  if (await save('accounts', a.id, {approved:true, memberId:mid}, true)) toast(`${a.name} 님을 승인했어요`);
+  if (await save('accounts', a.id, {approved:true, memberId:mid}, true)) { closeModal(); toast(a.approved ? `${a.name} 님을 명단과 연결했어요` : `${a.name} 님을 승인했어요`); }
+};
+A['acct-link'] = t => {
+  const a = S.accounts[t.dataset.uid]; const free = activeMembers().filter(m => !m.accountUid);
+  modal(mh(`${esc(a.name)} 님 명단 연결`) + `<p class="sm mut" style="margin:8px 0 12px">명단과 연결돼야 투표하고 내 회비를 볼 수 있어요. 명단에 없으면 새 회원으로 만들어 연결해요.</p>
+    <div class="field"><label for="al-m">명단의 회원</label><select id="al-m"><option value="">+ 새 회원으로 만들기</option>${free.map(m => `<option value="${m.id}" ${m.name === a.name || digits(m.phone) === a.phone ? 'selected' : ''}>${esc(m.name)} ${fmtPhone(m.phone)}</option>`).join('')}</select></div>
+    <div class="mfoot"><button class="btn ghost" data-act="close">취소</button><button class="btn" data-act="approve" data-uid="${a.id}" data-mid="" id="al-go">연결</button></div>`);
+  $('#al-go').dataset.mid = $('#al-m').value; $('#al-m').addEventListener('change', e => { $('#al-go').dataset.mid = e.target.value; });
 };
 A.reject = async t => { const a = S.accounts[t.dataset.uid]; if (!confirm(`${a.name} 님의 가입 신청을 거절할까요?`)) return; if (await remove('accounts', a.id)) toast('거절했어요'); };
 A.role = async t => {
@@ -2021,6 +2042,7 @@ A['reset-pw'] = async t => { const p = prompt('새 비밀번호 (6자 이상)');
 A['cfg-save'] = async () => {
   const doc = {place: val('c-place') || DEFAULT_CFG.place, meetingTime: val('c-time') || '18:40', voteClose: val('c-vclose') || '16:00', annualFee: num('c-annual'), meetingFee: num('c-mfee'), uniformFine: num('c-uni'), teamFine: num('c-team'),
     openingBalance: Math.round(+val('c-open') || 0), startDate: val('c-start') || DEFAULT_CFG.startDate,
+    bankName: val('c-bank'), bankAccount: val('c-banka'), bankHolder: val('c-bankh'),
     hcBase: num('c-hb') || 200, hcRate: num('c-hr'), hcGames: Math.max(1, num('c-hg')), hcMinGames: Math.max(1, num('c-hm')), hcMax: num('c-hx')};
   if (await save('config', 'app', doc, true)) toast('설정을 저장했어요');
 };
@@ -2082,7 +2104,7 @@ async function seedDemo(){
     c5:{id:'c5', postId:'p5', body:'좋아요! 거기 단체석도 있어요', parentId:'c4', replyToUid:'umember', replyToName:'정다은', authorUid:'x', authorName:'조현우', createdAt:t(0.3)},
     c6:{id:'c6', postId:'p3', body:'사진 잘 받았어요 🎳', authorUid:'x', authorName:'윤서연', createdAt:t(0.5)} };
   const ledger = { l1:{id:'l1', date:`${y}-${pad(Math.max(1, now.getMonth() - 1))}-05`, type:'out', cat:'상품·트로피', amount:85000, memo:'월례전 상품', createdAt:iso()} };
-  return {cfg:{...DEFAULT_CFG, startDate: recent[0], openingBalance: 350000}, accounts, members, priv, meetings, fees, ledger, votes, posts, comments};
+  return {cfg:{...DEFAULT_CFG, startDate: recent[0], openingBalance: 350000, bankName:'OO은행', bankAccount:'123-456-789012', bankHolder:'조사모(재무)'}, accounts, members, priv, meetings, fees, ledger, votes, posts, comments};
 }
 
 /* ── 시작 ── */
