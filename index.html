@@ -207,7 +207,20 @@ button.row:hover{background:var(--soft)}
 .pno{width:34px;flex-shrink:0;text-align:center;font-size:13px;color:var(--mut)}
 .pbody{white-space:pre-wrap;font-size:15.5px;line-height:1.75;padding:18px 16px;min-height:80px}
 .cmt{padding:12px 16px}
+.cmt.reply{padding-left:38px;background:#FAFBFC;position:relative}
+.cmt.reply::before{content:'';position:absolute;left:20px;top:12px;width:9px;height:12px;border-left:1.5px solid #B9C1CD;border-bottom:1.5px solid #B9C1CD;border-bottom-left-radius:4px}
+.cmt.rbox{background:#F3F6FA}
+.at{color:var(--blue);font-weight:700}
+.bell{position:relative;width:38px;height:38px;display:flex;align-items:center;justify-content:center;border-radius:50%;color:inherit}
+.bell svg{width:22px;height:22px}
+.badge{position:absolute;top:2px;right:0;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--red);color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center}
+.nav .badge{position:static;margin-left:auto}
+.nrow{align-items:flex-start}
+.nrow.unread{background:#F6F9FF}
+.nrow.unread .t::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:7px;vertical-align:middle}
+.nic{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;background:var(--soft)}
 .pic{font-size:13px}
+.pushban{margin-bottom:14px;border-color:#C9D6EC;background:#F4F8FE}
 .pimgs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .pimgs.one{grid-template-columns:minmax(0,1fr)}
 .pimg{display:block;border-radius:10px;overflow:hidden;background:var(--soft);width:100%;padding:0}
@@ -408,7 +421,7 @@ const Fire = {
       const [A, AU, FS] = await Promise.all([import(base+'firebase-app.js'), import(base+'firebase-auth.js'), import(base+'firebase-firestore.js')]);
       FX = {A, AU, FS};
     } catch(e) { fatal('Firebase를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); return; }
-    const app = FX.A.initializeApp(FB_CFG);
+    const app = FX.A.initializeApp(FB_CFG); this.app = app;
     this.auth = FX.AU.getAuth(app);
     try { this.db = FX.FS.initializeFirestore(app, {localCache: FX.FS.persistentLocalCache({tabManager: FX.FS.persistentMultipleTabManager()})}); }
     catch(e) { this.db = FX.FS.getFirestore(app); }
@@ -478,11 +491,12 @@ const Fire = {
         return 'admin';
       }
       await FS.setDoc(FS.doc(db,'accounts',u), {name, phone, role:'member', approved:false, memberId:null, createdAt:iso()});
+      setTimeout(() => notify('signup', {}), 500);
       return 'pending';
     } finally { SIGNING = false; changed(); }
   },
   async reapply(name, phone){ await this.set('accounts', ME.uid, {name, phone, role:'member', approved:false, memberId:null, createdAt:iso()}); },
-  async signOut(){ VIEW_MEMBER = false; await FX.AU.signOut(this.auth); },
+  async signOut(){ VIEW_MEMBER = false; await dropPushToken(); await FX.AU.signOut(this.auth); },
   async changePw(oldPw, newPw){
     const {AU} = FX; const user = this.auth.currentUser;
     try {
@@ -685,6 +699,7 @@ function renderAll(){
 document.addEventListener('focusout', () => { if (!deferred) return; setTimeout(() => { if (!typingInView() && deferred) { deferred = false; renderView(); } }, 60); });
 
 const ICON = {
+  bell:'<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19.5a2 2 0 0 0 4 0"/>',
   home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   meet:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2.5 2.5L16 13"/>',
   board:'<path d="M5 3h14v18H5z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>',
@@ -712,6 +727,85 @@ function laneSvg(){
   </svg>`;
 }
 
+/* ════════ 폰 알림 (푸시) ════════ */
+const PUSH_URL = String(self.JOSAMO_PUSH_URL || '').replace(/\/+$/, '');
+const VAPID = String(self.JOSAMO_VAPID || '');
+const TOK_KEY = 'josamo_push_token', PUSH_HIDE = 'josamo_push_hide';
+const pushConfigured = () => MODE === 'firebase' && !!PUSH_URL && !!VAPID;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+function pushState(){
+  if (!pushConfigured()) return 'none';
+  const ok = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (!ok) return isIOS && !standalone() ? 'ios-home' : 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  if (Notification.permission === 'granted' && localStorage.getItem(TOK_KEY)) return 'on';
+  return 'can';
+}
+let fgBound = false;
+async function registerPush(silent){
+  const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+  await navigator.serviceWorker.ready;
+  const M = await import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-messaging.js`);
+  const msg = M.getMessaging(Fire.app);
+  const token = await M.getToken(msg, {vapidKey: VAPID, serviceWorkerRegistration: reg});
+  if (!token) throw new Error('토큰 없음');
+  const old = localStorage.getItem(TOK_KEY);
+  const a = acct();
+  await Fire.set('pushTokens', token, {uid: ME.uid, memberId: a?.memberId || null, ua: navigator.userAgent.slice(0, 140), updatedAt: iso()});
+  if (old && old !== token) { try { await Fire.del('pushTokens', old); } catch(e){} }
+  localStorage.setItem(TOK_KEY, token);
+  if (!fgBound) { fgBound = true; M.onMessage(msg, p => toast('🔔 ' + (p.notification?.title || '새 알림이 왔어요'))); }
+  return token;
+}
+async function enablePush(){
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { toast(perm === 'denied' ? '알림이 차단됐어요. 아래 안내대로 허용해 주세요.' : '알림 허용을 누르지 않으셨어요'); renderView(); return; }
+    await registerPush(false);
+    toast('폰 알림을 켰어요');
+  } catch(e) { console.error(e); toast('알림을 켜지 못했어요. 잠시 후 다시 해 주세요.'); }
+  renderView();
+}
+let pushRefreshed = false;
+function refreshPushSilently(){
+  if (pushRefreshed || !pushConfigured() || !('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return;
+  pushRefreshed = true;
+  registerPush(true).catch(e => console.warn('push refresh', e));
+}
+async function dropPushToken(){
+  const t = localStorage.getItem(TOK_KEY); if (!t || MODE !== 'firebase') return;
+  try { await Fire.del('pushTokens', t); } catch(e){}
+  localStorage.removeItem(TOK_KEY); pushRefreshed = false;
+}
+async function notify(type, extra){
+  if (MODE !== 'firebase' || !PUSH_URL) return;
+  try {
+    const t = await Fire.auth.currentUser.getIdToken();
+    const r = await fetch(PUSH_URL + '/notify', {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + t}, body: JSON.stringify({type, ...extra}), keepalive:true});
+    return r.ok ? r.json() : null;
+  } catch(e) { console.warn('notify', e); return null; }
+}
+function pushPanel(compact){
+  const st = pushState();
+  if (st === 'none') return '';
+  const btn = `<button class="btn small" data-act="push-on">폰 알림 켜기</button>`;
+  const txt = {
+    on: ['켜져 있어요', '이 폰으로 새 투표, 새 글, 내 글의 댓글, 내 댓글의 답글을 알려 드려요.'],
+    can: ['꺼져 있어요', '켜 두면 앱을 닫아 둬도 새 투표와 댓글 소식이 폰에 바로 떠요.'],
+    'ios-home': ['홈 화면에 추가해야 켤 수 있어요', '아이폰은 Safari에서 이 앱을 홈 화면에 추가한 뒤, 바탕화면의 조사모 아이콘으로 열어야 폰 알림을 켤 수 있어요.'],
+    denied: ['알림이 차단돼 있어요', '폰이나 인터넷 앱 설정에서 이 사이트의 알림을 다시 허용해 주세요. 갤럭시는 주소창 왼쪽 자물쇠(설정) 아이콘 → 권한 → 알림에서 바꿀 수 있어요.'],
+    unsupported: ['이 인터넷 앱에서는 지원하지 않아요', '갤럭시는 삼성 인터넷이나 Chrome, 아이폰은 Safari로 열어 주세요. 카카오톡 안에서는 알림을 받을 수 없어요.']
+  }[st];
+  if (compact) {
+    if (st === 'can' && !localStorage.getItem(PUSH_HIDE)) return `<div class="panel pad pushban"><div style="display:flex;gap:12px;align-items:flex-start"><span style="font-size:26px">📳</span><div style="flex:1"><b>폰으로 알림 받기</b><p class="sm mut" style="margin-top:2px">${txt[1]}</p><div class="opts" style="margin-top:10px">${btn}<button class="btn small ghost" data-act="push-hide">나중에</button></div></div></div></div>`;
+    if (st === 'ios-home' && !localStorage.getItem(PUSH_HIDE)) return `<div class="panel pad pushban"><div style="display:flex;gap:12px;align-items:flex-start"><span style="font-size:26px">📳</span><div style="flex:1"><b>폰 알림을 받으려면</b><p class="sm mut" style="margin-top:2px">${txt[1]}</p><div class="opts" style="margin-top:10px"><a class="btn small" style="text-decoration:none" href="guide.html#home" target="_blank" rel="noopener">홈 화면에 추가하는 법</a><button class="btn small ghost" data-act="push-hide">나중에</button></div></div></div></div>`;
+    return '';
+  }
+  return `<div class="row" style="align-items:flex-start"><div class="main"><div class="t">폰 알림: <span style="color:${st === 'on' ? 'var(--green)' : st === 'can' ? 'var(--mut)' : 'var(--red)'}">${txt[0]}</span></div><div class="s" style="white-space:normal">${txt[1]}</div>
+    <div class="opts" style="margin-top:8px">${st === 'can' ? btn : ''}${st === 'on' ? `<button class="btn small ghost" data-act="push-test">시험 알림 받기</button><button class="btn small ghost" data-act="push-off">이 폰 알림 끄기</button>` : ''}${st === 'ios-home' ? `<a class="btn small ghost" style="text-decoration:none" href="guide.html#home" target="_blank" rel="noopener">홈 화면에 추가하는 법</a>` : ''}</div></div></div>`;
+}
+
 function buildScreen(sc){
   closeModal();
   const root = $('#root');
@@ -737,6 +831,51 @@ function buildScreen(sc){
     ${[['home','home','홈'],['meet','meet','모임'],['board','board','게시판'],['fees','fees','회비'],['more','more','더보기']].map(([k,ic,l]) => `<button class="tab" data-act="go" data-to="${k}" data-tab="${k}">${icon(ic)}<span>${l}</span></button>`).join('')}
   </nav>`;
   renderChrome(); renderView(true);
+  refreshPushSilently();
+}
+/* 알림: 이 기기에서 마지막으로 알림을 본 시각 이후에 생긴 일을 '새 알림'으로 셈 */
+const seenKey = () => `josamo_seen_${ME.uid}`;
+function seenAt(){
+  let v = +localStorage.getItem(seenKey());
+  if (!v) { v = Date.now() - 3*864e5; try { localStorage.setItem(seenKey(), v); } catch(e){} }
+  return v;
+}
+function markSeen(){ try { localStorage.setItem(seenKey(), Date.now()); } catch(e){} }
+function notifItems(){
+  const out = []; const now = Date.now(); const since = now - 30*864e5; const me = meMember();
+  const add = (at, ic, title, sub, to) => { const t = new Date(at).getTime(); if (t >= since && t <= now + 60e3) out.push({t, ic, title, sub, to}); };
+  for (const m of allMeetings()) {
+    if (m.status === 'canceled') continue;
+    const st = vState(m); if (st !== 'open' && st !== 'closed') continue;
+    const opened = m.voteEarly && m.voteEarlyAt && new Date(m.voteEarlyAt) < vOpen(m) ? m.voteEarlyAt : vOpen(m);
+    const mine = me ? S.votes[voteId(m.date, me.id)]?.choice : null;
+    add(opened, '🗳️', `${fmtDate(m.date)} 정기모임 참석 투표가 열렸어요`, mine ? `내 응답: ${VOTE[mine]}` : st === 'open' ? `아직 투표하지 않았어요. 오늘 ${closeTxt(m)}까지 할 수 있어요.`.replace('오늘 ', dday(m.date) === 0 ? '오늘 ' : '모임 당일 ') : '투표가 마감됐어요', 'meet');
+  }
+  for (const p of Object.values(S.posts)) {
+    if (p.authorUid === ME.uid) continue;
+    add(p.createdAt, p.notice ? '📢' : p.cat === 'suggest' ? '💡' : '📝', p.notice ? `새 공지: ${p.title}` : `새 글: ${p.title}`, `${p.authorName}${p.cat === 'suggest' && !p.notice ? ', 건의·오류 게시판' : ''}`, 'post/' + p.id);
+  }
+  for (const c of Object.values(S.comments)) {
+    if (c.authorUid === ME.uid) continue;
+    const p = S.posts[c.postId]; if (!p) continue;
+    const snip = c.body.length > 40 ? c.body.slice(0, 40) + '…' : c.body;
+    const toMe = c.replyToUid === ME.uid || (c.parentId && S.comments[c.parentId]?.authorUid === ME.uid);
+    if (toMe) add(c.createdAt, '↩️', `${c.authorName} 님이 내 댓글에 답글을 달았어요`, snip, 'post/' + p.id);
+    else if (p.authorUid === ME.uid) add(c.createdAt, '💬', `${c.authorName} 님이 내 글에 댓글을 달았어요`, `${p.title}: ${snip}`, 'post/' + p.id);
+  }
+  if (realAdmin()) for (const a of Object.values(S.accounts)) if (a.role !== 'admin' && !a.approved && a.createdAt) add(a.createdAt, '🙋', `${a.name} 님이 가입을 신청했어요`, '관리에서 승인해 주세요', 'admin');
+  return out.sort((a, b) => b.t - a.t).slice(0, 60);
+}
+const unreadCount = () => { const s = seenAt(); return notifItems().filter(n => n.t > s).length; };
+let lastBadge = -1;
+function vNotif(){
+  const items = notifItems(); const s = seenAt();
+  setTimeout(() => { markSeen(); renderChrome(); }, 1200);
+  return `<div class="sechead" style="margin-top:0"><h1 class="h1" style="margin:0">알림</h1>${items.some(n => n.t > s) ? '<button class="linkbtn" data-act="notif-read">모두 읽음</button>' : ''}</div>
+  <div class="panel list">${items.map(n => `<button class="row nrow ${n.t > s ? 'unread' : ''}" data-act="go" data-to="${n.to}">
+    <span class="nic" aria-hidden="true">${n.ic}</span>
+    <div class="main"><div class="t" style="white-space:normal">${esc(n.title)}</div><div class="s">${esc(n.sub)}</div><div class="s">${fmtDT(new Date(n.t).toISOString())}</div></div></button>`).join('') || '<div class="empty">최근 30일 동안 알림이 없어요.</div>'}</div>
+  <p class="sm mut" style="margin-top:10px">새 투표, 새 글, 내 글의 댓글, 내 댓글의 답글을 알려 드려요. 최근 30일 것만 보여요.</p>`;
 }
 function navItems(){
   const it = [
@@ -745,6 +884,7 @@ function navItems(){
     {key:'board', to:'board', icon:'board', label:'게시판'},
     {key:'fees', to:'fees', icon:'fees', label:'회비·장부'},
     {key:'members', to:'members', icon:'members', label:'회원'},
+    {key:'notif', to:'notif', icon:'bell', label:'알림'},
     {key:'me', to:'me', icon:'me', label:'내 정보'}];
   if (realAdmin()) it.push({key:'admin', to:'admin', icon:'admin', label:'관리'});
   return it;
@@ -752,7 +892,7 @@ function navItems(){
 function renderChrome(){
   const top = route.split('/')[0] || 'home';
   const sideKey = top === 'post' ? 'board' : top === 'more' ? 'me' : top;
-  const tabKey = top === 'post' ? 'board' : ['members','me','admin'].includes(top) ? 'more' : top;
+  const tabKey = top === 'post' ? 'board' : ['members','me','admin','notif'].includes(top) ? 'more' : top;
   $$('[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === sideKey));
   $$('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tabKey));
   const adminNav = $('[data-nav="admin"]');
@@ -761,9 +901,16 @@ function renderChrome(){
   const chip = realAdmin() ? `<button class="modechip ${VIEW_MEMBER ? 'member' : ''}" data-act="toggle-view" title="눌러서 화면 전환">${VIEW_MEMBER ? '회원 화면' : '관리자'}</button>` : '';
   const who = `${chip}<span>${esc(me?.name || a?.name || '')}</span>`;
   if ($('#side-who')) $('#side-who').innerHTML = who + `<button class="linkbtn" style="color:rgba(255,255,255,.6);margin-left:auto" data-act="logout">로그아웃</button>`;
-  if ($('#top-who')) $('#top-who').innerHTML = who;
+  const n = unreadCount();
+  const bell = `<button class="bell" data-act="go" data-to="notif" aria-label="알림${n ? ` ${n}개 새로 옴` : ''}">${icon('bell')}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
+  if ($('#top-who')) $('#top-who').innerHTML = bell + who;
+  const nv = $('[data-nav="notif"]'); if (nv) { const b = nv.querySelector('.badge'); if (b) b.remove(); if (n) nv.insertAdjacentHTML('beforeend', `<span class="badge">${n > 99 ? '99+' : n}</span>`); }
+  if (n !== lastBadge) {
+    lastBadge = n; document.title = (n ? `(${n}) ` : '') + `${C().clubName} 볼링`;
+    try { if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch(e){}
+  }
 }
-const VIEWS = {home:vHome, meet:vMeet, board:vBoard, post:vPost, fees:vFees, members:vMembers, me:vMe, more:vMore, admin:vAdmin};
+const VIEWS = {notif:vNotif, home:vHome, meet:vMeet, board:vBoard, post:vPost, fees:vFees, members:vMembers, me:vMe, more:vMore, admin:vAdmin};
 function renderView(top){
   const el = $('#view'); if (!el) return;
   const [name, arg] = route.split('/');
@@ -837,7 +984,7 @@ function gateHTML(sc){
 /* ════════ 화면: 홈 ════════ */
 function vHome(){
   const m = nextMeeting(); const me = meMember();
-  let h = heroHTML(m);
+  let h = pushPanel(true) + heroHTML(m);
   if (isAdmin()) {
     const todo = [];
     const pend = Object.values(S.accounts).filter(a => a.role !== 'admin' && !a.approved);
@@ -1057,12 +1204,36 @@ function vPost(id){
   </article>
   <div class="sechead"><h2 class="h2">댓글 ${cs.length}</h2></div>
   <div class="panel list">
-    ${cs.map(c => `<div class="cmt"><div class="h"><b>${esc(c.authorName)}</b><span>${fmtDT(c.createdAt)}</span>${c.authorUid === ME.uid || isAdmin() ? `<button class="linkbtn sm" style="margin-left:auto;color:var(--mut)" data-act="cmt-del" data-id="${c.id}">삭제</button>` : ''}</div><p>${linkify(esc(c.body))}</p></div>`).join('')}
+    ${commentsHTML(id, cs)}
     <div class="pad">
       <div style="display:flex;gap:8px;align-items:flex-end"><textarea id="cmt-in" data-keep style="min-height:46px;height:46px" placeholder="댓글을 남겨 주세요"></textarea><button class="btn" data-act="cmt-add" data-id="${id}">등록</button></div>
       <div style="margin-top:8px">${emojiBtn('cmt-in')}</div>${emojiBar('cmt-in')}
     </div>
   </div>`;
+}
+/* 댓글 + 답글 (한 단계까지 들여쓰기) */
+let replyOpen = null;
+function commentsHTML(postId, cs){
+  const top = cs.filter(c => !c.parentId || !S.comments[c.parentId]);
+  const kids = pid => cs.filter(c => c.parentId === pid);
+  const one = (c, isReply) => {
+    const can = c.authorUid === ME.uid || isAdmin();
+    const orphan = c.parentId && !S.comments[c.parentId];
+    return `<div class="cmt ${isReply ? 'reply' : ''}">
+      <div class="h"><b>${esc(c.authorName)}</b><span>${fmtDT(c.createdAt)}</span>
+        <span style="margin-left:auto;display:flex;gap:12px">
+          <button class="linkbtn sm" data-act="reply-open" data-id="${c.id}">답글</button>
+          ${can ? `<button class="linkbtn sm" style="color:var(--mut)" data-act="cmt-del" data-id="${c.id}">삭제</button>` : ''}</span></div>
+      ${orphan ? '<div class="sm mut">(원래 댓글은 삭제됐어요)</div>' : ''}
+      <p>${c.replyToName ? `<span class="at">@${esc(c.replyToName)}</span> ` : ''}${linkify(esc(c.body))}</p>
+    </div>`;
+  };
+  const box = c => replyOpen === c.id ? `<div class="cmt reply rbox">
+      <div class="sm mut" style="margin-bottom:6px">${esc(c.authorName)} 님에게 답글</div>
+      <div style="display:flex;gap:8px;align-items:flex-end"><textarea id="rep-in" data-keep style="min-height:44px;height:44px" placeholder="답글을 남겨 주세요"></textarea><button class="btn small" data-act="reply-add" data-id="${c.id}" data-post="${postId}">등록</button></div>
+      <div style="margin-top:6px;display:flex;gap:8px">${emojiBtn('rep-in')}<button class="btn small ghost" data-act="reply-close">취소</button></div>${emojiBar('rep-in')}
+    </div>` : '';
+  return top.map(c => one(c, false) + box(c) + kids(c.id).map(r => one(r, true) + box(r)).join('')).join('');
 }
 const linkify = s => s.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" style="color:var(--blue)">$1</a>');
 
@@ -1162,6 +1333,7 @@ function vMe(){
     </div>`;
   }
   h += `<div class="sechead"><h2 class="h2">계정</h2></div><div class="panel list">
+    ${pushPanel(false)}
     <button class="row" data-act="pw-change"><div class="main"><div class="t">비밀번호 바꾸기</div></div></button>
     ${realAdmin() ? `<button class="row" data-act="toggle-view"><div class="main"><div class="t">${VIEW_MEMBER ? '관리자 화면으로 돌아가기' : '회원 화면으로 보기'}</div><div class="s">회원들에게 어떻게 보이는지 확인할 수 있어요</div></div></button>` : ''}
     <button class="row" data-act="install"><div class="main"><div class="t">홈 화면에 앱으로 추가하기</div></div></button>
@@ -1171,7 +1343,7 @@ function vMe(){
 }
 function vMore(){
   return `<h1 class="h1">더보기</h1><div class="panel list">
-    ${[['members','members','회원 명단'],['meet/att','meet','출결 현황'],['meet/hc','meet','핸디캡'],['fees/book','fees','장부'],['me','me','내 정보'], ...(realAdmin() ? [['admin','admin','관리']] : [])].map(([to,ic,l]) => `<button class="row" data-act="${to==='admin' && VIEW_MEMBER ? 'toggle-view-admin' : 'go'}" data-to="${to}"><span style="width:22px;height:22px;display:flex">${icon(ic)}</span><div class="main"><div class="t">${l}</div></div></button>`).join('')}
+    ${[['notif','bell',`알림${unreadCount() ? ` (${unreadCount()})` : ''}`],['members','members','회원 명단'],['meet/att','meet','출결 현황'],['meet/hc','meet','핸디캡'],['fees/book','fees','장부'],['me','me','내 정보'], ...(realAdmin() ? [['admin','admin','관리']] : [])].map(([to,ic,l]) => `<button class="row" data-act="${to==='admin' && VIEW_MEMBER ? 'toggle-view-admin' : 'go'}" data-to="${to}"><span style="width:22px;height:22px;display:flex">${icon(ic)}</span><div class="main"><div class="t">${l}</div></div></button>`).join('')}
     <a class="row" href="guide.html" target="_blank" rel="noopener" style="text-decoration:none"><span style="width:22px;height:22px;display:flex">${icon('board')}</span><div class="main"><div class="t">사용설명서</div></div></a>
     <button class="row" data-act="install"><span style="width:22px;height:22px;display:flex">${icon('home')}</span><div class="main"><div class="t">홈 화면에 앱으로 추가하기</div></div></button>
     <button class="row" data-act="logout"><span style="width:22px"></span><div class="main"><div class="t" style="color:var(--red)">로그아웃</div></div></button></div>`;
@@ -1330,6 +1502,11 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { const t = e.target.closest('[data-change]'); if (t && A[t.dataset.change]) A[t.dataset.change](t, e); });
 
 A.noop = () => {};
+A['push-on'] = () => enablePush();
+A['push-hide'] = () => { try { localStorage.setItem(PUSH_HIDE, '1'); } catch(e){} renderView(); toast('내 정보에서 언제든 켤 수 있어요'); };
+A['push-off'] = async () => { if (!confirm('이 폰에서 알림을 끌까요?')) return; await dropPushToken(); toast('이 폰의 알림을 껐어요'); renderView(); };
+A['push-test'] = async () => { toast('시험 알림을 보냈어요. 잠시 기다려 주세요'); const r = await notify('test', {}); if (!r || !r.sent) toast('알림을 보내지 못했어요. 운영진에게 알려 주세요'); };
+A['notif-read'] = () => { markSeen(); renderChrome(); renderView(); };
 A['pw-eye'] = t => { const el = document.getElementById(t.dataset.t); if (!el) return; const show = el.type === 'password'; el.type = show ? 'text' : 'password'; t.innerHTML = show ? EYE_OFF : EYE; t.setAttribute('aria-pressed', show); t.setAttribute('aria-label', show ? '비밀번호 숨기기' : '비밀번호 보기'); };
 A.go = t => { closeModal(); go(t.dataset.to); };
 A.close = () => { draft = null; closeModal(); };
@@ -1359,7 +1536,7 @@ A['proxy-vote'] = t => {
     <div class="vbtns" style="grid-template-columns:repeat(3,1fr)">${Object.entries(VOTE).map(([k,l]) => `<button class="btn ghost" data-act="proxy-do" data-mid="${mid}" data-date="${date}" data-choice="${k}">${l}</button>`).join('')}</div>`);
 };
 A['proxy-do'] = async t => { const {mid, date, choice} = t.dataset; if (await save('votes', voteId(date, mid), {date, memberId:mid, name:mname(mid), choice, at:iso(), by:'admin'})) { closeModal(); toast('응답을 넣었어요'); } };
-A['vote-early'] = async t => { const m = getMeeting(t.dataset.date); if (await save('meetings', m.date, {...meetingBase(m), voteEarly:true}, true)) toast('투표를 열었어요'); };
+A['vote-early'] = async t => { const m = getMeeting(t.dataset.date); if (await save('meetings', m.date, {...meetingBase(m), voteEarly:true, voteEarlyAt:iso()}, true)) { toast('투표를 열었어요. 회원들에게 알림을 보내요'); notify('vote', {date:m.date}); } };
 A.share = async t => {
   const m = getMeeting(t.dataset.date);
   const text = `[${C().clubName}] ${fmtDate(m.date)} ${hm(m.time)} 정기모임\n장소: ${m.place}\n참석 투표: 참석 / 불참 / 식사만\n`;
@@ -1505,7 +1682,7 @@ A['post-save'] = async t => {
   delete doc.id;
   if (await save('posts', id, doc)) {
     for (const r of removed) { try { await DB.del('postImages', r); } catch(e){} }
-    postDraft = null; closeModal(); viewed.add(id); go('post/' + id); toast(old ? '수정했어요' : '글을 올렸어요');
+    postDraft = null; closeModal(); viewed.add(id); go('post/' + id); toast(old ? '수정했어요' : '글을 올렸어요'); if (!old) notify('post', {id});
   } else { t.disabled = false; t.textContent = old ? '수정하기' : '올리기'; }
 };
 A['post-status'] = async t => { if (await save('posts', t.dataset.id, {status:t.dataset.v}, true)) toast(`'${STATUS[t.dataset.v][0]}'(으)로 표시했어요`); };
@@ -1533,9 +1710,25 @@ A['cmt-add'] = async t => {
   const body = $('#cmt-in').value.trim(); if (!body) return;
   const me = meMember(); const a = acct();
   $('#cmt-in').value = ''; $('#cmt-in').blur(); $('#emo-cmt-in')?.classList.add('hide');
-  if (await save('comments', newId(), {postId:t.dataset.id, body, authorUid:ME.uid, authorName:me?.name||a?.name||'회원', createdAt:iso()})) toast('댓글을 남겼어요');
+  const cid = newId();
+  if (await save('comments', cid, {postId:t.dataset.id, body, authorUid:ME.uid, authorName:me?.name||a?.name||'회원', createdAt:iso()})) { toast('댓글을 남겼어요'); notify('comment', {id:cid}); }
 };
-A['cmt-del'] = async t => { if (confirm('댓글을 삭제할까요?')) await remove('comments', t.dataset.id); };
+A['cmt-del'] = async t => {
+  const hasKids = Object.values(S.comments).some(c => c.parentId === t.dataset.id);
+  if (confirm(hasKids ? '이 댓글을 삭제할까요? 달린 답글은 남아요.' : '댓글을 삭제할까요?')) await remove('comments', t.dataset.id);
+};
+A['reply-open'] = t => { replyOpen = replyOpen === t.dataset.id ? null : t.dataset.id; renderView(); setTimeout(() => { const el = $('#rep-in'); if (el) { el.focus(); el.scrollIntoView({block:'center', behavior:'smooth'}); } }, 30); };
+A['reply-close'] = () => { replyOpen = null; renderView(); };
+A['reply-add'] = async t => {
+  const el = $('#rep-in'); const body = el ? el.value.trim() : ''; if (!body) return;
+  const target = S.comments[t.dataset.id]; if (!target) return;
+  const me = meMember(); const a = acct();
+  const parentId = target.parentId && S.comments[target.parentId] ? target.parentId : target.id;   // 답글의 답글도 같은 묶음에
+  const doc = {postId:t.dataset.post, body, parentId, replyToUid:target.authorUid, replyToName:target.authorName, authorUid:ME.uid, authorName:me?.name||a?.name||'회원', createdAt:iso()};
+  el.value = ''; el.blur(); replyOpen = null;
+  const cid = newId();
+  if (await save('comments', cid, doc)) { toast('답글을 남겼어요'); notify('comment', {id:cid}); }
+};
 
 /* 회원 */
 A['member-add'] = () => memberForm();
@@ -1697,7 +1890,10 @@ async function seedDemo(){
   const comments = {
     c1:{id:'c1', postId:'p3', body:'저도 깜짝 놀랐어요 👏', authorUid:'x', authorName:'김영수', createdAt:t(5.5)},
     c2:{id:'c2', postId:'p3', body:'다음엔 제가 이깁니다', authorUid:'x', authorName:'최성호', createdAt:t(5)},
-    c3:{id:'c3', postId:'p4', body:'입문용은 15파운드 이하 대칭코어가 무난해요', authorUid:'x', authorName:'조현우', createdAt:t(2)} };
+    c3:{id:'c3', postId:'p4', body:'입문용은 15파운드 이하 대칭코어가 무난해요', authorUid:'x', authorName:'조현우', createdAt:t(2)},
+    c4:{id:'c4', postId:'p5', body:'볼링장 건너편 고깃집 어때요?', authorUid:'umember', authorName:'정다은', createdAt:t(0.8)},
+    c5:{id:'c5', postId:'p5', body:'좋아요! 거기 단체석도 있어요', parentId:'c4', replyToUid:'umember', replyToName:'정다은', authorUid:'x', authorName:'조현우', createdAt:t(0.3)},
+    c6:{id:'c6', postId:'p3', body:'사진 잘 받았어요 🎳', authorUid:'x', authorName:'윤서연', createdAt:t(0.5)} };
   const ledger = { l1:{id:'l1', date:`${y}-${pad(Math.max(1, now.getMonth() - 1))}-05`, type:'out', cat:'상품·트로피', amount:85000, memo:'월례전 상품', createdAt:iso()} };
   return {cfg:{...DEFAULT_CFG, startDate: recent[0], openingBalance: 350000}, accounts, members, priv, meetings, fees, ledger, votes, posts, comments};
 }
