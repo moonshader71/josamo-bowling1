@@ -1830,10 +1830,17 @@ A['post-del'] = async t => {
   }
 };
 /* 밴드로 보내기: 폰의 공유 창으로 글과 사진을 밴드 앱에 넘김 */
-function postShareText(p){
-  const d = new Date(p.createdAt);
-  return `[${C().clubName}] ${p.title}\n\n${p.body || ''}\n\n— ${p.authorName}, ${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`.trim();
+function postShareText(p, withCmt){
+  let t = `[${C().clubName}] ${p.title}\n\n${p.body || ''}`.trim();
+  if (withCmt) {
+    const cs = Object.values(S.comments).filter(c => c.postId === p.id).sort((a, b) => String(a.createdAt).localeCompare(b.createdAt));
+    const top = cs.filter(c => !c.parentId || !S.comments[c.parentId]);
+    const lines = []; for (const c of top) { lines.push(`${c.authorName}: ${c.body}`); for (const r of cs.filter(x => x.parentId === c.id)) lines.push(`  ↳ ${r.authorName}: ${r.replyToName ? '@' + r.replyToName + ' ' : ''}${r.body}`); }
+    if (lines.length) t += `\n\n💬 댓글 ${cs.length}개\n` + lines.join('\n');
+  }
+  return t;
 }
+const bandCmt = () => !!$('#band-cmt')?.checked;
 function dataUrlToFile(d, name){
   const [head, b64] = d.split(','); const mime = (head.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
   const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
@@ -1849,12 +1856,13 @@ A['band-open'] = t => {
       ${canShare ? `<li>아래 <b>공유 창 열기</b>를 눌러요.</li><li>공유 창에서 <b>밴드</b>를 고르고, 올릴 밴드를 골라요.</li><li>밴드 글쓰기 화면에서 <b>올리기</b>를 눌러요.</li>`
         : `<li>이 기기에서는 공유 창을 쓸 수 없어요. 아래 버튼으로 <b>글을 복사</b>하고 <b>사진을 내려받아</b>요.</li><li>밴드(band.us)에서 글쓰기를 열어 붙여넣고 사진을 첨부해요.</li>`}
     </ol>
+    ${commentCount(p.id) ? `<label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-top:12px"><input id="band-cmt" type="checkbox" style="width:auto"> 댓글 ${commentCount(p.id)}개도 글 아래에 붙여서 보내기</label>` : ''}
     <div class="note" style="margin-top:12px">글 내용은 버튼을 누를 때 함께 <b>복사</b>돼요. 밴드에서 글이 비어 있으면 입력칸을 길게 눌러 <b>붙여넣기</b> 하세요.${ids.length ? ` 사진 ${ids.length}장도 같이 넘어가요.` : ''}</div>
     <div class="mfoot">${canShare ? `<button class="btn" data-act="band-share" data-id="${p.id}">공유 창 열기</button>` : `<button class="btn ghost" data-act="band-copy" data-id="${p.id}">글 복사</button>${ids.length ? `<button class="btn" data-act="band-dl" data-id="${p.id}">사진 내려받기</button>` : ''}`}</div>`);
 };
 A['band-share'] = async t => {
   const p = S.posts[t.dataset.id]; if (!p) return;
-  const ids = p.images || []; const text = postShareText(p);
+  const ids = p.images || []; const text = postShareText(p, bandCmt());
   if (ids.some(id => !IMG[id])) { loadImages(ids); return toast('사진을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); }
   const files = ids.filter(id => IMG[id] !== 'missing').map((id, i) => dataUrlToFile(IMG[id], `${C().clubName}_${i+1}.jpg`));
   const data = files.length && navigator.canShare && navigator.canShare({files}) ? {files, text, title:p.title} : {text, title:p.title};
@@ -1862,7 +1870,7 @@ A['band-share'] = async t => {
   try { await navigator.share(data); closeModal(); if (files.length && !data.files) toast('이 폰은 사진을 함께 보낼 수 없어요. 사진은 길게 눌러 저장한 뒤 밴드에 첨부해 주세요'); }
   catch(e) { if (e && e.name !== 'AbortError') toast('공유 창을 열지 못했어요. 글은 복사해 뒀어요'); }
 };
-A['band-copy'] = async t => { const p = S.posts[t.dataset.id]; if (p && await copyText(postShareText(p))) toast('글을 복사했어요. 밴드에 붙여넣으세요'); else toast('복사하지 못했어요'); };
+A['band-copy'] = async t => { const p = S.posts[t.dataset.id]; if (p && await copyText(postShareText(p, bandCmt()))) toast('글을 복사했어요. 밴드에 붙여넣으세요'); else toast('복사하지 못했어요'); };
 A['band-dl'] = t => { const p = S.posts[t.dataset.id]; (p?.images || []).forEach((id, i) => { const d = IMG[id]; if (!d || d === 'missing') return; const a = document.createElement('a'); a.href = d; a.download = `${C().clubName}_${fmtShort(p.createdAt.slice(0,10)).replace('.','')}_${i+1}.jpg`; document.body.appendChild(a); a.click(); a.remove(); }); toast('사진을 내려받았어요'); };
 
 /* 게시판 보관용 파일 (관리자): 글·사진·댓글을 HTML 파일 하나로 */
