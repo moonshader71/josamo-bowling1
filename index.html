@@ -268,6 +268,18 @@ button.row:hover{background:var(--soft)}
 .acard .ar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px}
 .acard .ar>span:first-child{width:62px;color:var(--mut);font-weight:600}
 .sc{width:62px!important;text-align:center;padding:8px 4px!important;font-family:var(--num);font-size:18px!important}
+.scan{display:flex;gap:12px;align-items:center;border:1.5px dashed var(--lane2,#c9a46a);background:#fffaf1;border-radius:12px;padding:12px 14px;margin:0 0 12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.scan .ic{font-size:26px;line-height:1}.scan b{display:block;font-size:15px}.scan span{font-size:13px;color:var(--mut)}
+.srow{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.srow.warn{border-color:#e8b04a;background:#fffbf0}.srow.off{opacity:.6}
+.srow .shd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.srow .nm{font-weight:800;font-size:16px}
+.srow .gm{font-family:'Barlow Condensed',sans-serif;font-size:18px;letter-spacing:.02em}.srow .tt{margin-left:auto;font-weight:700}
+.srow select{width:100%;margin-top:8px;padding:9px 10px;border:1.5px solid var(--line);border-radius:9px;font:inherit;background:#fff}
+.srow .hint{font-size:13px;margin-top:6px}.srow .hint.w{color:#a86a00}.srow .hint.ok{color:var(--green,#1f7a4d)}
+.srow label.chk{display:flex;gap:8px;align-items:center;font-size:13.5px;margin-top:8px}
+.spin{width:38px;height:38px;border:4px solid var(--line);border-top-color:var(--ink,#14213D);border-radius:50%;animation:spin 1s linear infinite;margin:26px auto 14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
 .tg{padding:6px 11px;border-radius:8px;border:1.5px solid var(--line);font-weight:700;font-size:13px;background:#fff}
 .tg.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .tg.on.g{background:var(--green);border-color:var(--green)}
@@ -1402,7 +1414,7 @@ function closeModal(){ $('#modal-root').innerHTML = ''; document.body.classList.
 const mh = t => `<div class="mh"><h3>${t}</h3><button class="x" data-act="close" aria-label="닫기">×</button></div>`;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal-root').innerHTML) closeModal(); });
 let toastT;
-function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), Math.max(2400, msg.length * 80)); }
 function fatal(msg){ $('#root').innerHTML = `<div class="auth"><div class="gate"><h1 style="font-size:22px">연결할 수 없어요</h1><p>${esc(msg)}</p><button class="btn ghost" onclick="location.reload()">새로고침</button></div></div>`; }
 const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
 const num = id => Math.max(0, Math.round(+val(id) || 0));
@@ -1469,6 +1481,8 @@ function renderAttEditor(){
   const fake = {...d}; // 정산 미리보기
   const h = mh(`${fmtDate(d.date)} 출결·점수`) + `
     <div class="note" style="margin:6px 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">투표 응답: 참석 ${v.by.yes.length}, 식사만 ${v.by.meal.length}, 불참 ${v.by.no.length}</span><button class="btn small ghost" data-act="att-prefill">참석 응답자 불러오기</button></div>
+    <button class="scan" data-act="score-photo"><span class="ic">📷</span><span style="flex:1"><b>점수표 사진으로 입력</b><span>볼링장에서 받은 점수표를 찍으면 이름과 점수를 채워 드려요</span></span></button>
+    <input type="file" id="score-file" accept="image/*" hidden>
     <div class="lbl" style="display:flex;justify-content:space-between"><span>참석자 ${present}명</span><button class="linkbtn sm" data-act="att-allpaid">참석자 참가비 모두 받음</button></div>
     ${list.map(m => { const a = d.attendance[m.id] || {}; const on = !!a.present; const du = on ? dues(fake, m.id) : null;
       return `<div class="acard ${on?'on':''}"><div class="ah"><button class="sw ${on?'on':''}" data-act="att-present" data-mid="${m.id}" aria-pressed="${on}" aria-label="${esc(m.name)} 참석"></button><b>${esc(m.name)}</b>${on ? `<span class="sm mut">${du.extra ? `낼 돈 ${n0(du.fee + du.extra)}` : `참가비 ${n0(du.fee)}`}</span>` : '<span class="sm mut">불참</span>'}</div>
@@ -1579,6 +1593,110 @@ A['att-uni'] = t => { syncAtt(); draft.attendance[t.dataset.mid].uniform = t.dat
 A['att-pay'] = t => { syncAtt(); const a = draft.attendance[t.dataset.mid]; a[t.dataset.k] = !a[t.dataset.k]; renderAttEditor(); };
 A['att-loser'] = t => { syncAtt(); draft.team.loser = t.dataset.v; renderAttEditor(); };
 A['att-drink'] = t => { syncAtt(); draft.drinks.payer = t.dataset.v; renderAttEditor(); };
+/* 점수표 사진 → 점수 자동 입력 */
+let sr = null, srSeq = 0;
+const normName = s => String(s||'').replace(/[^0-9A-Za-z가-힣]/g, '').toLowerCase();
+const aliasesOf = m => String(m.bowlName||'').split(/[,/]+/).map(normName).filter(Boolean);
+function srPool(){ const ids = new Set([...activeMembers().map(m => m.id), ...Object.keys(draft.attendance)]); return [...ids].map(id => S.members[id]).filter(Boolean).sort(byPos); }
+function lev(a, b){ const d = Array.from({length:a.length+1}, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[a.length][b.length]; }
+function matchName(name, pool){
+  const n = normName(name); if (!n) return {mid:'', how:''};
+  const al = pool.filter(m => aliasesOf(m).includes(n)); if (al.length === 1) return {mid:al[0].id, how:'alias'};
+  const ex = pool.filter(m => normName(m.name) === n); if (ex.length === 1) return {mid:ex[0].id, how:'name'};
+  if (ex.length > 1) return {mid:'', how:'dup'};
+  const near = pool.filter(m => [normName(m.name), ...aliasesOf(m)].some(x => x.length === n.length && n.length >= 2 && lev(x, n) === 1));
+  if (near.length === 1) return {mid:near[0].id, how:'guess'};
+  return {mid:'', how:''};
+}
+function scoreDataUrl(file){
+  return new Promise((res, rej) => { const url = URL.createObjectURL(file); const i = new Image();
+    i.onload = () => { try { const s = Math.min(1, 2000 / Math.max(i.naturalWidth, i.naturalHeight)); const c = document.createElement('canvas');
+      c.width = Math.round(i.naturalWidth * s); c.height = Math.round(i.naturalHeight * s); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height);
+      let q = .88, d = c.toDataURL('image/jpeg', q); while (d.length > 1800000 && q > .5) { q -= .1; d = c.toDataURL('image/jpeg', q); } res(d); } catch(e) { rej(e); } finally { URL.revokeObjectURL(url); } };
+    i.onerror = e => { URL.revokeObjectURL(url); rej(e); }; i.src = url; });
+}
+function demoScore(){ // 체험 모드: 실제 AI 대신 예시 결과
+  const pool = srPool(); const pick = pool.filter(m => draft.attendance[m.id]?.present); const list = (pick.length >= 4 ? pick : pool).slice(0, 10);
+  const players = list.map((m, i) => { const games = [0,0,0].map(() => 110 + Math.floor(Math.random() * 110)); let name = m.name;
+    if (i === 1 && name.length >= 2) name = name.slice(0, -1) + (name.slice(-1) === '수' ? '숙' : '수'); return {name, games, total: games.reduce((a, b) => a + b, 0)}; });
+  players.push({name:'홍길동', games:[150, 142, 161], total:453});
+  players.sort((a, b) => b.total - a.total).forEach((p, i) => p.rank = i + 1);
+  return {ok:true, date:draft.date, count:players.length, players};
+}
+async function readScoreSheet(file){
+  syncAtt(); const seq = ++srSeq;
+  modal(mh('점수표 읽는 중') + `<div id="score-wait" style="text-align:center;padding-bottom:20px"><div class="spin"></div><b>점수표를 읽고 있어요</b><p class="sm mut" style="margin-top:6px">10~30초쯤 걸려요. 이 화면을 닫지 말고 기다려 주세요.</p><button class="btn ghost small" style="margin-top:14px" data-act="score-back">그만두고 돌아가기</button></div>`);
+  let res;
+  try {
+    const data = await scoreDataUrl(file);
+    if (MODE === 'firebase' && PUSH_URL) {
+      const t = await Fire.auth.currentUser.getIdToken();
+      const r = await fetch(PUSH_URL + '/score', {method:'POST', headers:{'Content-Type':'text/plain', Authorization:'Bearer ' + t}, body: data.split(',')[1]});
+      res = await r.json().catch(() => ({error:'net'}));
+    } else if (MODE === 'firebase') res = {error:'nourl'};
+    else { await new Promise(r => setTimeout(r, 900)); res = demoScore(); }
+  } catch(e) { console.warn('score', e); res = {error: e && e.name === 'TypeError' ? 'net' : 'img'}; }
+  if (seq !== srSeq || !$('#score-wait')) return; // 그사이 닫았으면 무시
+  if (!res || !res.ok) {
+    const msg = {nokey:'점수표 읽기가 아직 설정되지 않았어요. 알림 서버에 GEMINI_KEY를 등록해 주세요.', nourl:'점수표 읽기는 알림 서버(config.js의 JOSAMO_PUSH_URL)가 있어야 해요.', badkey:'Gemini API 키가 맞지 않아요. 알림 서버의 GEMINI_KEY를 다시 넣어 주세요.', forbidden:'관리자만 쓸 수 있어요.', unauthorized:'다시 로그인한 뒤 해 주세요.', img:'이 사진은 열 수 없어요. 다른 사진으로 해 주세요.', badimage:'사진을 보내지 못했어요. 다른 사진으로 해 주세요.', net:'인터넷 연결을 확인하고 다시 해 주세요.'}[res && res.error]
+      || '사진에서 점수를 읽지 못했어요. 점수표가 화면에 꽉 차게, 흔들리지 않게 다시 찍어 주세요.';
+    renderAttEditor(); toast(msg); return;
+  }
+  if (!res.players.length) { renderAttEditor(); toast('사진에서 점수표를 찾지 못했어요. 다시 찍어 주세요.'); return; }
+  const pool = srPool(); const used = new Set();
+  sr = {date:res.date, count:res.count, rows: res.players.map(p => { const mt = matchName(p.name, pool); if (mt.mid && used.has(mt.mid)) { mt.mid = ''; mt.how = ''; } if (mt.mid) used.add(mt.mid);
+    return {...p, mid:mt.mid, how:mt.how, keep: mt.how !== 'guess'}; })};  // 한 글자 차이는 AI 오독일 수 있어 기본으로 저장 안 함
+  renderScoreReview();
+}
+function renderScoreReview(){
+  const pool = srPool(); const cnt = {}; for (const r of sr.rows) if (r.mid) cnt[r.mid] = (cnt[r.mid]||0) + 1;
+  const matched = sr.rows.filter(r => r.mid).length; const warns = [];
+  if (sr.date && sr.date !== draft.date) warns.push(`점수표 날짜가 <b>${fmtDate(sr.date)}</b>이에요. 지금 입력하는 모임(${fmtDate(draft.date)})과 달라요. 사진이 맞는지 확인해 주세요.`);
+  if (sr.count && sr.count !== sr.rows.length) warns.push(`점수표에는 참가인원 ${sr.count}명인데 ${sr.rows.length}줄을 읽었어요. 빠지거나 더 읽힌 줄이 없는지 확인해 주세요.`);
+  const onSheet = new Set(sr.rows.map(r => r.mid).filter(Boolean));
+  const missing = pool.filter(m => draft.attendance[m.id]?.present && !onSheet.has(m.id));
+  const h = mh('점수표 확인') + `
+    <p class="sm mut" style="margin:6px 0 12px">읽은 내용이 맞는지 확인해 주세요. 이름이 틀리게 연결됐으면 아래 칸에서 회원을 바꿔 주세요. <b>'채우기'</b>를 눌러도 바로 저장되지는 않아요.</p>
+    ${warns.map(w => `<div class="err" style="background:#fff5e0;color:#8a5a00">${w}</div>`).join('')}
+    ${sr.rows.map((r, i) => { const m = S.members[r.mid]; const sum = r.games.reduce((a, b) => a + b, 0); const bad = r.total && sum !== r.total;
+      const showAlias = m && normName(m.name) !== normName(r.name) && !aliasesOf(m).includes(normName(r.name));
+      const hint = !r.mid ? `<div class="hint w">⚠️ 회원을 찾지 못했어요. 누구인지 골라 주세요. (게스트면 '입력 안 함')</div>`
+        : cnt[r.mid] > 1 ? `<div class="hint w">⚠️ 같은 회원이 두 줄에 연결됐어요.</div>`
+        : r.how === 'guess' ? `<div class="hint w">⚠️ 이름이 한 글자 달라서 비슷한 회원으로 연결했어요. 맞는지 봐 주세요.</div>`
+        : r.how === 'alias' ? `<div class="hint ok">✓ 볼링장 표시 이름으로 찾았어요</div>` : '';
+      return `<div class="srow ${!r.mid || bad || r.how === 'guess' || cnt[r.mid] > 1 ? 'warn' : ''}">
+        <div class="shd"><span class="sm mut">${r.rank || i + 1}위</span><span class="nm">${esc(r.name)}</span><span class="gm">${r.games.join(' · ')}</span><span class="tt">${r.total || sum}</span></div>
+        ${bad ? `<div class="hint w">⚠️ 게임 점수 합(${sum})이 총점(${r.total})과 달라요. 채운 뒤 점수를 고쳐 주세요.</div>` : ''}
+        ${r.games.length > 3 ? `<div class="hint w">게임이 ${r.games.length}개예요. 앞의 3게임만 들어가요.</div>` : ''}
+        <select data-act-change="score-pick" data-i="${i}" aria-label="${esc(r.name)} 회원 선택"><option value="">입력 안 함</option>${pool.map(p => `<option value="${p.id}" ${p.id === r.mid ? 'selected' : ''}>${esc(p.name)}${p.bowlName ? ` (${esc(p.bowlName)})` : ''}</option>`).join('')}</select>
+        ${hint}
+        ${showAlias ? `<label class="chk"><input type="checkbox" data-act-change="score-alias" data-i="${i}" ${r.keep ? 'checked' : ''}> '${esc(r.name)}'을(를) ${esc(m.name)} 님의 볼링장 표시 이름으로 저장 (다음부터 자동)</label>` : ''}
+      </div>`; }).join('')}
+    ${missing.length ? `<div class="note" style="margin-top:4px">참석으로 되어 있지만 점수표에 없는 회원: <b>${missing.map(m => esc(m.name)).join(', ')}</b> — 참석 여부는 그대로 두고 점수만 비워 둬요.</div>` : ''}
+    <div class="mfoot"><button class="btn ghost" data-act="score-back">돌아가기</button><button class="btn" data-act="score-apply">${matched}명 점수 채우기</button></div>`;
+  const s = $('#modal-root .sheet'); const top = s ? s.scrollTop : 0; modal(h, 'full').scrollTop = top;
+}
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'score-file') { const f = t.files[0]; t.value = ''; if (f && draft) readScoreSheet(f); return; }
+  if (!sr) return;
+  if (t.dataset.actChange === 'score-pick') { const r = sr.rows[+t.dataset.i]; r.mid = t.value; r.how = t.value ? 'manual' : ''; r.keep = true; renderScoreReview(); }
+  if (t.dataset.actChange === 'score-alias') sr.rows[+t.dataset.i].keep = t.checked;
+});
+A['score-photo'] = () => { syncAtt(); $('#score-file')?.click(); };
+A['score-back'] = () => { srSeq++; sr = null; renderAttEditor(); };
+A['score-apply'] = async () => {
+  const rows = sr.rows.filter(r => r.mid); const seen = new Set();
+  for (const r of rows) { if (seen.has(r.mid)) return toast(`${S.members[r.mid].name} 님이 두 줄에 연결돼 있어요. 하나를 바꿔 주세요.`); seen.add(r.mid); }
+  for (const r of rows) { const a = draft.attendance[r.mid] || {}; const g = r.games.slice(0, 3); while (g.length < 3) g.push(0);
+    draft.attendance[r.mid] = {uniform:true, ...a, present:true, scores:g}; }
+  let named = 0;
+  for (const r of rows) { const m = S.members[r.mid]; const n = normName(r.name);
+    if (r.keep && n && normName(m.name) !== n && !aliasesOf(m).includes(n)) { const v = [String(m.bowlName||'').trim(), r.name].filter(Boolean).join(', '); if (await save('members', m.id, {bowlName:v}, true)) named++; } }
+  const skipped = sr.rows.length - rows.length; sr = null; renderAttEditor();
+  toast(`${rows.length}명 점수를 채웠어요${named ? `, 표시 이름 ${named}개 저장` : ''}${skipped ? ` (${skipped}줄은 입력 안 함)` : ''}. 확인하고 저장을 눌러 주세요.`);
+};
 A['att-allpaid'] = () => { syncAtt(); for (const a of Object.values(draft.attendance)) if (a.present) a.feePaid = true; renderAttEditor(); };
 A['att-save'] = async () => {
   syncAtt();
@@ -1751,6 +1869,7 @@ function memberForm(m){
       <div class="field"><label for="m-pos">직책</label><select id="m-pos">${POS.map(x => `<option ${ (m?.position||'일반') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>
     <div class="frow"><div class="field"><label for="m-phone">전화번호</label><input id="m-phone" type="tel" inputmode="numeric" value="${esc(fmtPhone(m?.phone||''))}"></div>
       <div class="field"><label for="m-join">가입일</label><input id="m-join" type="date" value="${m?.joinDate || today()}"></div></div>
+    <div class="field"><label for="m-bowl">볼링장 표시 이름 <span style="font-weight:400">(점수표에 본명과 다르게 나올 때만)</span></label><input id="m-bowl" placeholder="비워 두면 본명으로 찾아요" value="${esc(m?.bowlName||'')}"></div>
     <div class="field"><label for="m-addr">주소 <span style="font-weight:400">(관리자와 본인만 볼 수 있어요)</span></label><input id="m-addr" value="${esc(p.address||'')}"></div>
     <div class="field"><label for="m-memo">메모 <span style="font-weight:400">(관리자만)</span></label><input id="m-memo" value="${esc(p.memo||'')}"></div>
     ${m ? `<div class="lbl" style="margin-top:6px">회원 상태</div><div class="opts">${left ? `<button class="btn small ghost" data-act="member-restore" data-id="${m.id}">활동 회원으로 복귀</button><button class="btn small danger" data-act="member-purge" data-id="${m.id}">영구 삭제</button>` : `<button class="btn small ghost" data-act="member-leave" data-id="${m.id}" data-kind="withdrawn">탈퇴 처리</button><button class="btn small ghost" style="color:var(--red)" data-act="member-leave" data-id="${m.id}" data-kind="expelled">강퇴 처리</button>`}</div>` : ''}
@@ -1759,7 +1878,7 @@ function memberForm(m){
 A['member-save'] = async t => {
   const name = val('m-name'); if (!name) return toast('이름을 입력해 주세요');
   const old = t.dataset.id ? S.members[t.dataset.id] : null; const id = old ? old.id : newId();
-  const doc = {...(old||{status:'active'}), name, position: val('m-pos') || '일반', phone: digits(val('m-phone')), joinDate: val('m-join') || today()}; delete doc.id;
+  const doc = {...(old||{status:'active'}), name, position: val('m-pos') || '일반', phone: digits(val('m-phone')), joinDate: val('m-join') || today(), bowlName: val('m-bowl').trim()}; delete doc.id;
   const ok = await save('members', id, doc) && await save('memberPrivate', id, {address: val('m-addr'), memo: val('m-memo')});
   if (ok) { closeModal(); toast(old ? '저장했어요' : `${name} 님을 추가했어요`); }
 };
