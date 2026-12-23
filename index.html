@@ -1214,6 +1214,7 @@ function vPost(id){
     ${cat === 'suggest' && isAdmin() ? `<div class="pad" style="border-top:1px solid var(--line)"><div class="lbl">진행 상황 (관리자)</div><div class="opts">${Object.entries(STATUS).map(([k, [l]]) => `<button class="opt ${(p.status||'new') === k ? 'on' : ''}" data-act="post-status" data-id="${id}" data-v="${k}">${l}</button>`).join('')}</div></div>` : ''}
     ${mine || isAdmin() ? `<div class="pad" style="border-top:1px solid var(--line);display:flex;gap:8px">${mine || isAdmin() ? `<button class="btn small ghost" data-act="post-edit" data-id="${id}">수정</button>` : ''}<button class="btn small ghost" style="color:var(--red)" data-act="post-del" data-id="${id}">삭제</button></div>` : ''}
   </article>
+  <button class="btn ghost wide" style="margin-top:10px;gap:8px" data-act="band-open" data-id="${id}"><span aria-hidden="true">📤</span> 밴드로 보내기</button>
   <div class="sechead"><h2 class="h2">댓글 ${cs.length}</h2></div>
   <div class="panel list">
     ${commentsHTML(id, cs)}
@@ -1396,6 +1397,7 @@ function vAdmin(){
 
   <div class="sechead"><h2 class="h2">데이터</h2></div>
   <div class="panel list">
+    <button class="row" data-act="archive-open"><div class="main"><div class="t">게시판 보관용 파일 내려받기</div><div class="s">글·사진·댓글을 브라우저로 열어 보는 파일 하나로 저장해요. 구글 드라이브나 PC에 보관하세요</div></div></button>
     <button class="row" data-act="backup"><div class="main"><div class="t">전체 데이터 백업 받기</div><div class="s">회원, 회비, 출결, 게시판을 파일 하나로 저장해요</div></div></button>
     ${MODE === 'local' ? `<button class="row" data-act="demo-reset"><div class="main"><div class="t" style="color:var(--red)">체험 데이터 처음 상태로 되돌리기</div></div></button>` : ''}
   </div>
@@ -1813,6 +1815,71 @@ A['post-del'] = async t => {
     for (const im of p?.images || []) { try { await DB.del('postImages', im); } catch(e){} }
     go(back); toast('삭제했어요');
   }
+};
+/* 밴드로 보내기: 폰의 공유 창으로 글과 사진을 밴드 앱에 넘김 */
+function postShareText(p){
+  const d = new Date(p.createdAt);
+  return `[${C().clubName}] ${p.title}\n\n${p.body || ''}\n\n— ${p.authorName}, ${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`.trim();
+}
+function dataUrlToFile(d, name){
+  const [head, b64] = d.split(','); const mime = (head.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
+  const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new File([u], name, {type: mime});
+}
+async function copyText(t){ try { await navigator.clipboard.writeText(t); return true; } catch(e) { return false; } }
+A['band-open'] = t => {
+  const p = S.posts[t.dataset.id]; if (!p) return;
+  const ids = p.images || []; loadImages(ids);
+  const canShare = !!navigator.share;
+  modal(mh('밴드로 보내기') + `
+    <ol style="margin:12px 0 0 20px;line-height:1.9">
+      ${canShare ? `<li>아래 <b>공유 창 열기</b>를 눌러요.</li><li>공유 창에서 <b>밴드</b>를 고르고, 올릴 밴드를 골라요.</li><li>밴드 글쓰기 화면에서 <b>올리기</b>를 눌러요.</li>`
+        : `<li>이 기기에서는 공유 창을 쓸 수 없어요. 아래 버튼으로 <b>글을 복사</b>하고 <b>사진을 내려받아</b>요.</li><li>밴드(band.us)에서 글쓰기를 열어 붙여넣고 사진을 첨부해요.</li>`}
+    </ol>
+    <div class="note" style="margin-top:12px">글 내용은 버튼을 누를 때 함께 <b>복사</b>돼요. 밴드에서 글이 비어 있으면 입력칸을 길게 눌러 <b>붙여넣기</b> 하세요.${ids.length ? ` 사진 ${ids.length}장도 같이 넘어가요.` : ''}</div>
+    <div class="mfoot">${canShare ? `<button class="btn" data-act="band-share" data-id="${p.id}">공유 창 열기</button>` : `<button class="btn ghost" data-act="band-copy" data-id="${p.id}">글 복사</button>${ids.length ? `<button class="btn" data-act="band-dl" data-id="${p.id}">사진 내려받기</button>` : ''}`}</div>`);
+};
+A['band-share'] = async t => {
+  const p = S.posts[t.dataset.id]; if (!p) return;
+  const ids = p.images || []; const text = postShareText(p);
+  if (ids.some(id => !IMG[id])) { loadImages(ids); return toast('사진을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); }
+  const files = ids.filter(id => IMG[id] !== 'missing').map((id, i) => dataUrlToFile(IMG[id], `${C().clubName}_${i+1}.jpg`));
+  const data = files.length && navigator.canShare && navigator.canShare({files}) ? {files, text, title:p.title} : {text, title:p.title};
+  copyText(text);
+  try { await navigator.share(data); closeModal(); if (files.length && !data.files) toast('이 폰은 사진을 함께 보낼 수 없어요. 사진은 길게 눌러 저장한 뒤 밴드에 첨부해 주세요'); }
+  catch(e) { if (e && e.name !== 'AbortError') toast('공유 창을 열지 못했어요. 글은 복사해 뒀어요'); }
+};
+A['band-copy'] = async t => { const p = S.posts[t.dataset.id]; if (p && await copyText(postShareText(p))) toast('글을 복사했어요. 밴드에 붙여넣으세요'); else toast('복사하지 못했어요'); };
+A['band-dl'] = t => { const p = S.posts[t.dataset.id]; (p?.images || []).forEach((id, i) => { const d = IMG[id]; if (!d || d === 'missing') return; const a = document.createElement('a'); a.href = d; a.download = `${C().clubName}_${fmtShort(p.createdAt.slice(0,10)).replace('.','')}_${i+1}.jpg`; document.body.appendChild(a); a.click(); a.remove(); }); toast('사진을 내려받았어요'); };
+
+/* 게시판 보관용 파일 (관리자): 글·사진·댓글을 HTML 파일 하나로 */
+A['archive-open'] = () => {
+  const years = [...new Set(Object.values(S.posts).map(p => String(p.createdAt).slice(0,4)))].sort().reverse();
+  if (!years.length) return toast('보관할 게시글이 없어요');
+  const n = y => Object.values(S.posts).filter(p => y === 'all' || String(p.createdAt).startsWith(y)).length;
+  modal(mh('게시판 보관용 파일') + `<p class="sm mut" style="margin:10px 0 12px">게시글, 사진, 댓글을 <b>파일 하나</b>(.html)로 내려받아요. 인터넷이 없어도 폰·PC 브라우저로 열어 볼 수 있어요. 구글 드라이브, 네이버 MYBOX, PC 등에 보관하세요.</p>
+    <div class="field"><label for="ar-year">기간</label><select id="ar-year">${years.map(y => `<option value="${y}">${y}년 (${n(y)}개)</option>`).join('')}<option value="all">전체 (${n('all')}개)</option></select></div>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input id="ar-img" type="checkbox" style="width:auto" checked> 사진 포함 (파일이 커져요)</label>
+    <div class="mfoot"><button class="btn ghost" data-act="close">취소</button><button class="btn" data-act="archive-do">내려받기</button></div>`);
+};
+A['archive-do'] = async t => {
+  const y = val('ar-year'); const withImg = $('#ar-img').checked;
+  const posts = Object.values(S.posts).filter(p => y === 'all' || String(p.createdAt).startsWith(y)).sort((a, b) => String(a.createdAt).localeCompare(b.createdAt));
+  const ids = withImg ? posts.flatMap(p => p.images || []) : [];
+  t.disabled = true;
+  for (let i = 0; i < ids.length; i++) {
+    if (!IMG[ids[i]]) { t.textContent = `사진 ${i+1}/${ids.length}`; try { const d = await DB.get('postImages', ids[i]); IMG[ids[i]] = d ? d.data : 'missing'; } catch(e) { IMG[ids[i]] = 'missing'; } }
+  }
+  const dt = s => new Date(s).toLocaleString('ko-KR', {dateStyle:'medium', timeStyle:'short'});
+  const cmts = pid => Object.values(S.comments).filter(c => c.postId === pid).sort((a, b) => String(a.createdAt).localeCompare(b.createdAt));
+  const body = posts.map(p => `<article><div class="meta">${p.notice ? '<b class="tag">공지</b> ' : p.cat === 'suggest' ? '<b class="tag">건의·오류</b> ' : ''}${esc(p.authorName)} · ${dt(p.createdAt)}</div><h2>${esc(p.title)}</h2><div class="txt">${esc(p.body || '')}</div>
+    ${withImg ? (p.images || []).map(id => IMG[id] && IMG[id] !== 'missing' ? `<img src="${IMG[id]}" alt="">` : '').join('') : (p.images?.length ? `<p class="meta">(사진 ${p.images.length}장 — 이 파일에는 빠져 있어요)</p>` : '')}
+    ${cmts(p.id).length ? `<div class="cm">${cmts(p.id).map(c => `<p${c.parentId ? ' class="re"' : ''}><b>${esc(c.authorName)}</b> <span class="meta">${dt(c.createdAt)}</span><br>${c.replyToName ? '@' + esc(c.replyToName) + ' ' : ''}${esc(c.body)}</p>`).join('')}</div>` : ''}</article>`).join('');
+  const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(C().clubName)} 게시판 보관 ${y === 'all' ? '전체' : y + '년'}</title>
+<style>body{font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;max-width:760px;margin:0 auto;padding:20px;color:#18202F;line-height:1.6;background:#F4F5F7}h1{font-size:24px}article{background:#fff;border:1px solid #DDE2E9;border-radius:12px;padding:16px 18px;margin:0 0 16px;break-inside:avoid}h2{font-size:19px;margin:4px 0 8px}.meta{color:#626D80;font-size:13px}.tag{background:#14213D;color:#fff;border-radius:6px;padding:1px 7px;font-size:12px}.txt{white-space:pre-wrap}img{display:block;max-width:100%;border-radius:8px;margin:10px 0}.cm{border-top:1px solid #DDE2E9;margin-top:12px;padding-top:6px;font-size:14px}.cm p{margin:8px 0}.cm .re{margin-left:22px}</style></head>
+<body><h1>${esc(C().clubName)} 게시판 보관 — ${y === 'all' ? '전체' : y + '년'}</h1><p class="meta">글 ${posts.length}개 · ${dt(iso())} 내려받음</p>${body}</body></html>`;
+  download(`${C().clubName}_게시판보관_${y === 'all' ? '전체' : y}_${today()}.html`, html, 'text/html');
+  closeModal(); toast('보관용 파일을 내려받았어요');
 };
 A['img-view'] = t => { const d = IMG[t.dataset.id]; if (!d) return; modal(mh('사진') + `<img src="${d}" alt="첨부 사진 크게 보기" style="width:100%;border-radius:10px;margin-top:10px;display:block">`, 'wide'); };
 A.emoji = t => { const p = $(`#emo-${t.dataset.t}`); if (p) p.classList.toggle('hide'); };
