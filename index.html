@@ -1611,9 +1611,9 @@ function matchName(name, pool){
 }
 function scoreDataUrl(file){
   return new Promise((res, rej) => { const url = URL.createObjectURL(file); const i = new Image();
-    i.onload = () => { try { const s = Math.min(1, 2000 / Math.max(i.naturalWidth, i.naturalHeight)); const c = document.createElement('canvas');
+    i.onload = () => { try { const s = Math.min(1, 1600 / Math.max(i.naturalWidth, i.naturalHeight)); const c = document.createElement('canvas');
       c.width = Math.round(i.naturalWidth * s); c.height = Math.round(i.naturalHeight * s); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height);
-      let q = .88, d = c.toDataURL('image/jpeg', q); while (d.length > 1800000 && q > .5) { q -= .1; d = c.toDataURL('image/jpeg', q); } res(d); } catch(e) { rej(e); } finally { URL.revokeObjectURL(url); } };
+      let q = .85, d = c.toDataURL('image/jpeg', q); while (d.length > 900000 && q > .45) { q -= .1; d = c.toDataURL('image/jpeg', q); } res(d); } catch(e) { rej(e); } finally { URL.revokeObjectURL(url); } };
     i.onerror = e => { URL.revokeObjectURL(url); rej(e); }; i.src = url; });
 }
 function demoScore(){ // 체험 모드: 실제 AI 대신 예시 결과
@@ -1633,15 +1633,16 @@ async function readScoreSheet(file){
     if (MODE === 'firebase' && PUSH_URL) {
       const t = await Fire.auth.currentUser.getIdToken();
       const r = await fetch(PUSH_URL + '/score', {method:'POST', headers:{'Content-Type':'text/plain', Authorization:'Bearer ' + t}, body: data.split(',')[1]});
-      res = await r.json().catch(() => ({error:'net'}));
+      res = await r.json().catch(() => ({error:'net', detail:`서버 응답 ${r.status} (JSON 아님)`}));
     } else if (MODE === 'firebase') res = {error:'nourl'};
     else { await new Promise(r => setTimeout(r, 900)); res = demoScore(); }
-  } catch(e) { console.warn('score', e); res = {error: e && e.name === 'TypeError' ? 'net' : 'img'}; }
+  } catch(e) { console.warn('score', e); res = {error: e && e.name === 'TypeError' ? 'net' : 'img', detail: String(e && e.message || e)}; }
   if (seq !== srSeq || !$('#score-wait')) return; // 그사이 닫았으면 무시
   if (!res || !res.ok) {
     const msg = {nokey:'점수표 읽기가 아직 설정되지 않았어요. 알림 서버에 GEMINI_KEY를 등록해 주세요.', nourl:'점수표 읽기는 알림 서버(config.js의 JOSAMO_PUSH_URL)가 있어야 해요.', badkey:'Gemini API 키가 맞지 않아요. 알림 서버의 GEMINI_KEY를 다시 넣어 주세요.', forbidden:'관리자만 쓸 수 있어요.', unauthorized:'다시 로그인한 뒤 해 주세요.', img:'이 사진은 열 수 없어요. 다른 사진으로 해 주세요.', badimage:'사진을 보내지 못했어요. 다른 사진으로 해 주세요.', net:'인터넷 연결을 확인하고 다시 해 주세요.'}[res && res.error]
       || '사진에서 점수를 읽지 못했어요. 점수표가 화면에 꽉 차게, 흔들리지 않게 다시 찍어 주세요.';
-    renderAttEditor(); toast(msg); return;
+    modal(mh('점수표를 읽지 못했어요') + `<p style="margin:12px 0">${esc(msg)}</p>${res && res.detail ? `<div class="note" style="word-break:break-all"><b>자세한 원인</b> (이 화면을 캡처해서 보내 주세요)<br>${esc(res.error)}: ${esc(res.detail)}</div>` : ''}
+      <div class="mfoot"><button class="btn" data-act="score-back">출결 입력으로 돌아가기</button></div>`); return;
   }
   if (!res.players.length) { renderAttEditor(); toast('사진에서 점수표를 찾지 못했어요. 다시 찍어 주세요.'); return; }
   const pool = srPool(); const used = new Set();
